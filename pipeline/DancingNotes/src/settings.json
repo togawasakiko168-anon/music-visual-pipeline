@@ -1,0 +1,11 @@
+{
+  "fps": 60,
+  "introFrames": 5,
+  "scoreScale": 0.04,
+  "style": {
+    "cameraDistance": 0.95,
+    "ambient": 0.44,
+    "directional": 0.55,
+    "exposure": 1.04
+  }
+}

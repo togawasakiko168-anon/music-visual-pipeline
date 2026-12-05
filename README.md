@@ -98,6 +98,39 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 
 > 注意：短片段渲染会被固定建包时间（20–40 s）主导，不能用来外推长任务耗时。
 
+## 代码
+
+渲染工程在 `pipeline/DancingNotes/`（Remotion + Three.js），是成片实际使用的代码：
+
+```
+pipeline/DancingNotes/
+  src/
+    MusicScoreVisualizer.tsx   场景、球体、尾迹三角带、星芒、Bloom/DOF、相机驱动
+    performance.ts             演奏状态机、Hermite 轨迹、弧高、断点检测、落点分组
+    camera.ts  config.ts  voiceColors.ts  types.ts  settings.json
+    score-data.json            音符事件 + 相机关键帧（本项目数据，非第三方）
+  scripts/
+    read-music.py              MIDI + MusicXML → 分析中间产物
+    engrave.mjs                Verovio 排单行谱
+    note-geometry.mjs          SVG 音符头坐标 → geometry json
+    _build_line.py             原始对齐（音高 LCS + 兜底）
+    _build_line_weighted.py    加权全局 DP（单序列，实验）
+    _build_voicealign.py       **定稿**：逐声部加权 DP + 事件全局唯一 + 冲突残差消解
+pipeline/docs/
+  实验记录-数据对齐修复.md        逐声部对齐的根因、方法与结果
+  实验记录-切线限幅.md            共享节点切线限幅实验（未采用）
+```
+
+安装与渲染：
+
+```bash
+cd pipeline/DancingNotes
+npm install
+npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
+```
+
+渲染参数与实测耗时见上文「实测数据」。帧号换算：`frame = t × fps + introFrames`（fps 60, introFrames 5）。
+
 ## Author
 
 Created by **平山orz** (Creator / Developer).

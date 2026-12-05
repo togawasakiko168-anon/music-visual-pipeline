@@ -208,7 +208,7 @@ python scripts/_build_voicealign.py     # 重新生成 src/score-data.json
 
 ## Author
 
-Created by **平山orz** (Creator / Developer).
+Created by **DEEPSEEK与其忙碌的助手平山orz** (Creator / Developer).
 
 ## 免责
 

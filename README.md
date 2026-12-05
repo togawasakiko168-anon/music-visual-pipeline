@@ -95,6 +95,10 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 
 > 注意：短片段渲染会被固定建包时间（20–40 s）主导，不能用来外推长任务耗时。
 
+## Author
+
+Created by **平山orz** (Creator / Developer).
+
 ## 免责
 
 `examples/praeludium/` 之外，仓库不含任何音乐、乐谱、录音或成片。使用本仓库处理他人素材前，请自行确认版权与授权。

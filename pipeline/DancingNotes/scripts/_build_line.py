@@ -1,5 +1,5 @@
 import json, pathlib, statistics
-ROOT = pathlib.Path(r"C:\Users\21420\Documents\deepseek-harness\default-workspace\DancingNotes")
+ROOT = pathlib.Path(__file__).resolve().parents[1]  # 本目录（仓库内相对路径）
 A = json.load(open(ROOT/"output/analysis/music-analysis.json", encoding="utf-8"))
 G = json.load(open(ROOT/"output/geometry_line.json", encoding="utf-8"))
 geo = G["notes"]; W, H = G["width"], G["height"]

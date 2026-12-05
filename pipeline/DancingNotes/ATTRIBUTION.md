@@ -15,7 +15,7 @@
 | `scripts/_build_line_weighted.py` | **本项目原创** | MIT |
 | `scripts/_build_voicealign.py` | **本项目原创**（定稿对齐算法） | MIT |
 | `scripts/read-music.py` | 沿用上游 **score-sync-guide** 的流程与脚本 | MIT |
-| `scripts/engrave.mjs`、`scripts/note-geometry.mjs` | 沿用上游项目脚本（Verovio 排谱 / 音符头坐标提取），本项目做过参数调整 | MIT；具体上游项目见下 |
+| `scripts/engrave.mjs`、`scripts/note-geometry.mjs` | 沿用上游脚本（Verovio 排谱 / 音符头坐标提取），本项目做过参数调整。**具体隶属哪个上游未逐文件确认**——可能是 DancingNotes、score-sync-guide 或 score-sync-video 之一；三者均为 MIT，许可原文均已随仓库分发 | MIT |
 
 ## 上游项目
 

@@ -91,12 +91,12 @@ MIDI ──────► DancingNotes (Remotion + Three)              │   (P
 
 Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从国内装包可用 `--registry=https://registry.npmmirror.com`。
 
-## 快速开始
+## 完整流程（换曲子时看这里）
 
 完整步骤见 [`skills/dancing-notes-gpu/SKILL.md`](skills/dancing-notes-gpu/SKILL.md)，包含：
 
 1. DmP 上游：体检 → 逐小节对齐 → 三级对齐 → 单行排谱
-2. DancingNotes：读谱 → Verovio 制谱 → 符头坐标 → 音符映射
+2. DancingNotes：读谱 → Verovio 制谱 → 符头坐标 → 音符映射（**注意：本仓库只含第 2 步的代码**）
 3. GPU 渲染（`--gl=angle --bundle-cache=false`）
 4. ffmpeg 合成（PNG 序列延后 `INTRO_FRAMES`）
 

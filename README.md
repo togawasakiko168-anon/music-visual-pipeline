@@ -79,7 +79,7 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 | `Praeludium.mp3` | 4.60 MB | 录音 120.48 s / 320 kbps |
 
 - 作曲 / 录音：**平山orz**；演奏由谱面导出的 MIDI 生成。**CC BY 4.0**，使用时请署名。
-- 曲名说明：`Praeludium in D minore——Flos inter paginas positus` 是巴洛克时期常见体裁标题，Böhm、Buxtehude（BuxWV 140）、Scheidemann 均有同名作品。**本曲为原创，与上述作品无关。**
+- 曲名说明：`Praeludium in D minore` 是巴洛克常见体裁标题（Böhm、Buxtehude（BuxWV 140）、Scheidemann 均有同名作品）；**`Flos inter paginas positus` 为本作副标题，全名 `Praeludium in D minore——Flos inter paginas positus` 为原创作品，与上述作品无关。**
 - 成片体积大，不进仓库，见上文「视频」。
 
 ## 许可

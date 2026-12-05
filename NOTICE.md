@@ -34,3 +34,8 @@
 再分发或公开演出时请保留署名：`Praeludium in D minore — 平山orz`。
 
 请保留上述项目的版权声明；重新分发代码时不要移除本文件。
+
+## 代码目录的逐文件来源
+
+`pipeline/DancingNotes/` 下的代码以 MIT 发布，其中部分文件源自上游 MIT 项目。
+逐文件的来源、许可与依赖清单见 [pipeline/DancingNotes/ATTRIBUTION.md](pipeline/DancingNotes/ATTRIBUTION.md)。

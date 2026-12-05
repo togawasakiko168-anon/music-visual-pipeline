@@ -19,7 +19,7 @@
 | 依赖 | 许可 | 备注 |
 |---|---|---|
 | Verovio | LGPL-3.0 | MusicXML → SVG 制谱。动态链接调用，未修改源码；如静态分发需附 LGPL 全文 |
-| Remotion / @remotion/three | Remotion License | 商业使用需遵守 [Remotion 公司许可](https://www.remotion.dev/license)（团队 >3 人需付费）；内部/个人项目免费 |
+| Remotion / @remotion/three | Remotion License | 个人与 ≤3 人团队可免费使用（含商用），见[官方条款](https://www.remotion.dev/docs/license/pricing)；更大组织需 Company License |
 | three.js | MIT | 三维渲染 |
 | music21 / librosa / numpy / Pillow | BSD / ISC / BSD | 分析与图像处理 |
 

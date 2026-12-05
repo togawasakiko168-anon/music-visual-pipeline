@@ -20,6 +20,8 @@
 >
 > 在线观看：**[B 站 · 【3D滚动乐谱可视化】当你从小学钢琴，但没学过作曲 be like:](https://www.bilibili.com/video/BV1ytkxzMEZS)**
 >
+> ⚠️ **B 站上的是早期原始版本**（旧数据、旧运动参数），与下方 Release 附件不是同一版；以 Release 附件为最终版本。
+>
 > 待填时可用 `examples/praeludium/` 自行渲染出同一条成片。
 
 ## 架构

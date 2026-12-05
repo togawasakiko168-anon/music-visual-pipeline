@@ -83,6 +83,18 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 - 示例音乐（`examples/praeludium/`）：CC BY 4.0，见 [`examples/README.md`](examples/README.md)
 - 上游依赖的完整许可原文：[`licenses/`](licenses/)；归属说明见 [`NOTICE.md`](NOTICE.md)
 
+## 实测数据（Praeludium，120.45 s）
+
+| 项 | 数值 |
+|---|---|
+| 3D 渲染 | 7,232 帧 / **5.2 分钟**（Remotion `--gl=angle`，concurrency 2） |
+| 谱带合成 | 7,227 张透明 PNG + 单路音频，**42 秒** |
+| 成片 | 1920×1080 / 60fps / 120.45 s / 94.7 MB |
+| 音画同步 | 音频延迟 **+82.99 ms**，等于 PNG 延后的 5 帧（83.33 ms），实测互相关 0.9997 |
+| 尾迹断点 | 区间事件边界检测；全片 1,850,368 个采样对，漏判 0 |
+
+> 注意：短片段渲染会被固定建包时间（20–40 s）主导，不能用来外推长任务耗时。
+
 ## 免责
 
 `examples/praeludium/` 之外，仓库不含任何音乐、乐谱、录音或成片。使用本仓库处理他人素材前，请自行确认版权与授权。

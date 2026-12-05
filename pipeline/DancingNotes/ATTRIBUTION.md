@@ -1,6 +1,6 @@
 # 来源说明（Attribution）
 
-本目录是《Praeludium in D minore》成片实际使用的渲染工程。
+本目录是《Praeludium in D minore——Flos inter paginas positus》成片实际使用的渲染工程。
 代码以 MIT 发布（见仓库根目录 `LICENSE`），但其中部分文件源自上游 MIT 项目，说明如下。
 
 ## 逐文件来源
@@ -45,4 +45,4 @@
 ## 音乐素材
 
 `examples/praeludium/` 的谱面、MIDI、录音为 **平山orz** 本人作品，以 **CC BY 4.0** 随仓库分发。
-再分发或公开演出时请保留署名：`Praeludium in D minore — 平山orz`。
+再分发或公开演出时请保留署名：`Praeludium in D minore——Flos inter paginas positus — 平山orz`。

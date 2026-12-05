@@ -31,7 +31,7 @@
 
 `examples/praeludium/` 的作曲与录音为 **平山orz** 本人作品，演奏由谱面导出的 MIDI 生成，
 以 **CC BY 4.0** 随本仓库分发（https://creativecommons.org/licenses/by/4.0/ ）。
-再分发或公开演出时请保留署名：`Praeludium in D minore — 平山orz`。
+再分发或公开演出时请保留署名：`Praeludium in D minore——Flos inter paginas positus — 平山orz`。
 
 请保留上述项目的版权声明；重新分发代码时不要移除本文件。
 

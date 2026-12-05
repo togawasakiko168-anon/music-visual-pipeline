@@ -5,7 +5,7 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 
 # 音乐可视化双管线 · 定稿实操记录
 
-两个渲染器：**DmP**（Python+CDP 出透明谱带 PNG）与 **DancingNotes**（Remotion+Three 出三维舞台），最后由 ffmpeg 合成，音频只加一次。本文所有数值均在 `Praeludium in D minore` 上实测；换曲需重跑映射。
+两个渲染器：**DmP**（Python+CDP 出透明谱带 PNG）与 **DancingNotes**（Remotion+Three 出三维舞台），最后由 ffmpeg 合成，音频只加一次。本文所有数值均在 `Praeludium in D minore——Flos inter paginas positus` 上实测；换曲需重跑映射。
 
 ## 一、环境
 
@@ -170,7 +170,7 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 
 全局单一序列会强迫不同声部之间保持先后关系，导致 428 个音符无法匹配——其中 410 个手边就有 9ms 内的同音高未用事件。
 
-### 5.3 定稿结果（`Praeludium in D minore`）
+### 5.3 定稿结果（`Praeludium in D minore——Flos inter paginas positus`）
 
 ```
 事件 1181 / 谱面 1339（88.2%），未匹配 158 个（明确放弃，不做假匹配）

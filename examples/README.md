@@ -1,4 +1,4 @@
-# 示例：Praeludium in D minore
+# 示例：Praeludium in D minore——Flos inter paginas positus
 
 作者本人的完整示例（谱面 + MIDI + 录音），可端到端跑通整条管线。
 
@@ -11,7 +11,7 @@
 ## 版权与许可
 
 - 作曲、录音：**平山orz**；演奏由谱面导出的 MIDI 生成。随本仓库以 **CC BY 4.0** 分发。
-- 使用时请保留署名：`Praeludium in D minore — 平山orz`。
+- 使用时请保留署名：`Praeludium in D minore——Flos inter paginas positus — 平山orz`。
 
 ## 怎么用
 

@@ -70,7 +70,7 @@ while t <= 120.45 + 1e-9:
     x = statistics.median([e["x"] for e in win]) if win else (events[0]["x"] if events else W/2)
     cam.append({"time": round(t,2), "x": round(x,2), "y": round(cy,2)})
     t += 0.5
-data = {"title":"Praeludium in D minore","subtitle":"","composer":"saten ruiok",
+data = {"title":"Praeludium in D minore——Flos inter paginas positus","subtitle":"","composer":"saten ruiok",
         "svgPath":"score/score.svg","audioPath":"score/piano.wav",
         "width":W,"height":H,"musicDuration":120.45,
         "events":events,"activations":events,"camera":cam}

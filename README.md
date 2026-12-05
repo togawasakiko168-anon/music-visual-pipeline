@@ -133,6 +133,22 @@ npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
 
 渲染参数与实测耗时见上文「实测数据」。帧号换算：`frame = t × fps + introFrames`（fps 60, introFrames 5）。
 
+**已随仓库提供**的复现材料：
+
+- `src/score-data.json`：1181 个音符事件 + 相机关键帧，工程可直接渲染；
+- `output/analysis/music-analysis.json`、`output/geometry_line.json`：对齐用的两个中间产物；
+- 三个对齐脚本已改为**仓库相对路径**（`ROOT = Path(__file__).resolve().parents[1]`），clone 后无需改路径即可运行：
+
+```bash
+cd pipeline/DancingNotes
+python scripts/_build_voicealign.py     # 重新生成 src/score-data.json
+```
+
+**未随仓库提供**（边界说明）：
+
+- 谱带那半条管线（DmP：透明 PNG 谱带 + 播放线）不在本仓库，因此这里能渲出**三维母版**，不能直接合成带谱带的成片；
+- `scripts/read-music.py` 只接受 MXL；普通 `.musicxml` 需先打包成 `.mxl`。
+
 ## Author
 
 Created by **平山orz** (Creator / Developer).

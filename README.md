@@ -127,6 +127,18 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 - 曲名说明：`Praeludium in D minore` 是巴洛克常见体裁标题（Böhm、Buxtehude（BuxWV 140）、Scheidemann 均有同名作品）；**`Flos inter paginas positus` 为本作副标题，全名 `Praeludium in D minore——Flos inter paginas positus` 为原创作品，与上述作品无关。**
 - 成片体积大，不进仓库，见上文「视频」。
 
+## 致敬上游
+
+这个项目站在别人的肩膀上，说清楚比含糊过去更重要：
+
+- **DancingNotes（SyanChen7）**：整个「发光球沿谱面跳 + 发光尾迹」的视觉概念和场景骨架来自这个 MIT 模板。第一次看到那个球在纸面上跳、身后拖着光的时候，是真的会被打动——不是因为它技术多复杂，而是那个想法本身就很美。**佩服。**
+- **score-sync-guide、score-sync-video**：谱面同步与逐小节对齐的思路、`read-music.py` 的流程，都源自这两位作者。
+- **Verovio / Remotion / Three.js**：排谱、逐帧渲染、三维这三样基础设施，没有它们这个项目根本不会存在。
+
+本项目在此基础上做的是：把运动与时间对齐重写（逐声部加权 DP、区间断点检测）、把两条渲染管线接起来并校音画同步、以及这一首曲子本身。
+
+三个上游的 MIT 许可原文都收在 [`licenses/`](licenses/) 里，逐文件归属见 [`pipeline/DancingNotes/ATTRIBUTION.md`](pipeline/DancingNotes/ATTRIBUTION.md)。
+
 ## 许可
 
 - 代码与文档：MIT，见 [`LICENSE`](LICENSE)

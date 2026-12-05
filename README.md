@@ -15,7 +15,7 @@
 
 ## 视频
 
-> 成片 93.8 MB，不进 git 历史（二进制膨胀无法回头）。
+> 成片 88.8 MB，不进 git 历史（二进制膨胀无法回头）。
 > 下载成片：**[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**（1080p60 / 120.45 s / 88.8 MB，最终版）
 >
 > 在线观看：**[B 站 · 【3D滚动乐谱可视化】当你从小学钢琴，但没学过作曲 be like:](https://www.bilibili.com/video/BV1ytkxzMEZS)**

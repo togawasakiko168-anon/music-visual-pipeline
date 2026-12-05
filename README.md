@@ -16,7 +16,9 @@
 ## 视频
 
 > 成片 93.8 MB，不进 git 历史（二进制膨胀无法回头）。
-> 观看：**`<B站链接待填>`** · 下载：**`<GitHub Release 附件待填>`**
+> 下载成片：**[Release v1.0.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.0.0)**（1080p60 / 120.45 s / 94.7 MB）
+>
+> 在线观看：B 站（待发布）
 >
 > 待填时可用 `examples/praeludium/` 自行渲染出同一条成片。
 

@@ -13,6 +13,51 @@
 - 下层：倾斜的三维谱面舞台，按声部着色的发光球沿真实符头跳跃，带连续丝带尾迹
 - 输出：1920×1080 / 60fps / H.264 + AAC，120.45 s
 
+## 怎么用（三条路，按你的身份选一条）
+
+### A. 只想看片 —— 无需安装任何东西
+
+打开 **[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**，点 `Praeludium_v1.1_1080p60.mp4` 下载，双击播放。结束。
+
+### B. 想自己跑一遍 —— 需要 Node.js 22
+
+1. 本页右上下拉 **Code → Download ZIP**（不用装 git），解压；
+2. 装 [Node.js 22](https://nodejs.org)（系统若是很老的 Node，会直接报语法错误）；
+3. 进入 `pipeline/DancingNotes/`，按顺序双击：
+   - `01_check_env.bat` — 检查环境缺什么
+   - `02_install.bat` — 安装依赖（首次约 300 MB，含 Chrome Headless Shell）
+   - `03_render.bat` — 渲染 `out.mp4`（约 5 分钟）
+4. 完成后该目录出现 `out.mp4`。
+
+> 等价命令行：`npm install` → `npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --gl=angle`
+
+**能跑出什么**：三维音符舞台母版（下方那层）。
+**跑不出什么**：上方谱带那半条管线不在本仓库，因此**合不出带谱带的完整成片**。
+
+### C. 想让 AI 助手照做 —— 把技能文档交给它
+
+仓库里带着一份技能文档：`skills/dancing-notes-gpu/SKILL.md`（13 KB，含全部参数、流程、17 条踩坑记录）。
+把下面这段发给对方的 AI：
+
+```
+读 https://github.com/togawasakiko168-anon/music-visual-pipeline 里的
+skills/dancing-notes-gpu/SKILL.md 和 pipeline/docs/实验记录-数据对齐修复.md，
+然后按我要做的任务，基于 pipeline/DancingNotes 这套工程来做。
+注意：仓库只含三维舞台，不含谱带管线；换曲子需要我提供 MusicXML + MIDI + 录音。
+```
+
+支持技能机制的助手，可把 `skills/dancing-notes-gpu/` 整个目录放进自己的 skills 目录，用 `/dancing-notes-gpu` 调用。
+
+### 关于「即拿即用」的边界
+
+这**不是**一个上传乐谱就自动出片的工具，也不是 exe 安装包：
+
+- 需要 Node.js 环境（没有打包成 exe，因为要捆绑 Node + Chrome + ffmpeg，体积上 GB，且涉及 Remotion 非 OSI 许可与 ffmpeg 构建许可的分发问题）；
+- 只覆盖 Windows 路径（脚本、Edge/CDP 截图、Remotion + ANGLE）；
+- 换曲子属于工程活：要准备 MusicXML + MIDI + 录音，并按 `SKILL.md` 第五节重跑对齐。
+
+**最接近「即拿即用」的用法是 B**：下载 ZIP → 双击三个 bat → 十分钟内看到三维母版。
+
 ## 视频
 
 > 成片 88.8 MB，不进 git 历史（二进制膨胀无法回头）。

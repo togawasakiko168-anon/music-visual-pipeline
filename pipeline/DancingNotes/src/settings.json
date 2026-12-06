@@ -110,6 +110,21 @@
       "life": 0.95,
       "decayExp": 0.85,
       "opacity": 0.72
+    },
+    "score": {
+      "fontFamily": "Georgia",
+      "titlePx": 72,
+      "subtitlePx": 38,
+      "composerPx": 30,
+      "text": {
+        "xFromRight": 170,
+        "y": [158, 222, 320]
+      },
+      "paper": {
+        "texture": "#b5b0ac",
+        "material": "#f2e2c4"
+      },
+      "textColor": "#121018"
     }
   }
 }

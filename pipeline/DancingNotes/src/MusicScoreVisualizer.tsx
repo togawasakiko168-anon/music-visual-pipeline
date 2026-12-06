@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE, ACCENT} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE, ACCENT, SCORE} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -101,18 +101,18 @@ const useScoreTexture = () => {
           canvas.width = data.width * 4;
           canvas.height = (data.height + 100) * 4;
           const ctx = canvas.getContext('2d')!;
-          ctx.fillStyle = '#b5b0ac';
+          ctx.fillStyle = SCORE.paper.texture;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(image, 0, 400, data.width * 4, data.height * 4);
-          ctx.fillStyle = '#121018';
+          ctx.fillStyle = SCORE.textColor;
           ctx.textAlign = 'center';
-          ctx.font = '72px Georgia';
-          ctx.fillText(data.title, canvas.width/2, 158);
-          ctx.font = '38px Georgia';
-          ctx.fillText(data.subtitle, canvas.width/2, 222);
-          ctx.font = '30px Georgia';
+          ctx.font = `${SCORE.titlePx}px ${SCORE.fontFamily}`;
+          ctx.fillText(data.title, canvas.width/2, SCORE.text.y[0]);
+          ctx.font = `${SCORE.subtitlePx}px ${SCORE.fontFamily}`;
+          ctx.fillText(data.subtitle, canvas.width/2, SCORE.text.y[1]);
+          ctx.font = `${SCORE.composerPx}px ${SCORE.fontFamily}`;
           ctx.textAlign = 'right';
-          ctx.fillText(data.composer, canvas.width-170, 320);
+          ctx.fillText(data.composer, canvas.width-SCORE.text.xFromRight, SCORE.text.y[2]);
           result = new THREE.CanvasTexture(canvas);
           result.colorSpace = THREE.SRGBColorSpace;
           result.anisotropy = 16;
@@ -529,7 +529,7 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
         position={[(data.width * S) / 2, -0.006, ((data.height - 100) * S) / 2]}
       >
         <planeGeometry args={[data.width * S, (data.height + 100) * S]} />
-        <meshStandardMaterial map={texture} roughness={1} metalness={0} color="#f2e2c4" />
+        <meshStandardMaterial map={texture} roughness={1} metalness={0} color={SCORE.paper.material} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={SCENE.ground.position as [number, number, number]}>
         <planeGeometry args={[1000, 1000]} />

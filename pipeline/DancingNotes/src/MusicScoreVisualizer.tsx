@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -248,7 +248,7 @@ const getStarTexture = (() => {
 
 const Trail: React.FC<{landings: Activation[]; color: THREE.Color; t: number}> = ({landings, color, t}) => {
   const camera = useThree((s) => s.camera);
-  const T = 1.2, N = 64;
+  const T = TRAIL.seconds, N = 64;
   const geom = useMemo(() => {
     if (t <= 0) return null;
     // Exact interval test: no note boundary inside the window, the pair is a rest, entry not started.
@@ -277,8 +277,8 @@ const Trail: React.FC<{landings: Activation[]; color: THREE.Color; t: number}> =
     }
     if (!moved) return null;
     // Event density depends only on (landings, t): compute once, not 65 times.
-    const dense = Math.max(0, landings.filter((l) => l.time <= t && t - l.time < T).length - 8);
-    const atten = 1 / (1 + 0.12 * dense);
+    const dense = Math.max(0, landings.filter((l) => l.time <= t && t - l.time < T).length - TRAIL.fade.densityN);
+    const atten = 1 / (1 + TRAIL.fade.densityK * dense);
     // Segment layout (one break per real position jump). Fade is per-segment, never across a break.
     const breaks: boolean[] = new Array(pts.length).fill(false);
     for (let k = 1; k < pts.length; k++) breaks[k] = jumpInside(landings, tss[k - 1], tss[k]);
@@ -308,7 +308,7 @@ const Trail: React.FC<{landings: Activation[]; color: THREE.Color; t: number}> =
         if (side.dot(prevSide) < 0) side.negate();
       }
       prevSide.copy(side);
-      const w = 0.022 * (0.12 + 0.88 * smoothstep01(u));
+      const w = TRAIL.shape.width * (TRAIL.shape.taper[0] + TRAIL.shape.taper[1] * smoothstep01(u));
       // Segment-local fade: affects alpha ONLY. Width, colour, position and break set are untouched.
       let segFade = 1;
       if (TRAIL_FADE.mode > 0) {
@@ -320,7 +320,7 @@ const Trail: React.FC<{landings: Activation[]; color: THREE.Color; t: number}> =
           segFade = fh * ft;
         }
       }
-      const a = 0.8 * Math.pow(smoothstep01(u), 1.3) * atten * segFade;
+      const a = TRAIL.fade.opacity * Math.pow(smoothstep01(u), TRAIL.fade.falloffExp) * atten * segFade;
       pos.push(p.x + side.x * w, p.y + side.y * w, p.z + side.z * w);
       pos.push(p.x - side.x * w, p.y - side.y * w, p.z - side.z * w);
       col.push(color.r, color.g, color.b, a, color.r, color.g, color.b, a);

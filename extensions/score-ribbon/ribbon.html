@@ -1,0 +1,82 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
+<title>Score Ribbon</title>
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:1920px;height:1080px}
+  /* 上 24% 为乐谱带，其余留给三维舞台 */
+  #band{position:absolute;left:0;top:0;width:1920px;height:259px;overflow:hidden;
+    -webkit-mask-image:
+      linear-gradient(to bottom, transparent 0%, #000 14%, #000 78%, transparent 100%),
+      linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+    -webkit-mask-composite: source-in}
+  #paper{position:absolute;inset:0;background:radial-gradient(70% 140% at 50% 50%, rgba(232,213,176,.20), rgba(232,213,176,.06) 60%, transparent 82%)}
+  #score{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;
+    filter:sepia(.22) saturate(.92) brightness(1.16) contrast(1.05)}
+  #playhead{position:absolute;top:8px;height:236px;width:2px;background:#b58a56;
+    box-shadow:0 0 10px rgba(181,138,86,.55);left:300px}
+  #score .on *{fill:#ffd9a0!important;stroke:#ffd9a0!important;
+    filter:drop-shadow(0 0 3px rgba(255,217,160,.55)) drop-shadow(0 0 9px rgba(255,190,120,.25));
+    transition:fill .16s ease-out, stroke .16s ease-out}
+  #score .near *{fill:#cbb79a!important;stroke:#cbb79a!important;opacity:.82}
+</style></head><body>
+<div id="band"><div id="paper"></div><div id="score"></div><div id="playhead"></div></div>
+<script>document.write('<script src="'+(new URLSearchParams(location.search).get("data")||"build/data.js")+'"><\/script>');</script>
+<script>
+const D = window.SCORE;
+const score = document.getElementById('score');
+score.innerHTML = D.svg;
+const svg = score.querySelector('svg');
+// 本曲的 svg 没有 viewBox（只有 width/height 属性），viewBox.baseVal 全为 0；
+// 直接算会得到 SCALE=Infinity、宽高 NaN，整张谱面不渲染。取属性作回退。
+const VBW = svg.viewBox.baseVal.width  || parseFloat(svg.getAttribute('width'))  || 0;
+const VBH = svg.viewBox.baseVal.height || parseFloat(svg.getAttribute('height')) || 0;
+const SCALE = 200 / VBH;
+// 输入契约检查：旧实现隐含假设 svg 有有效 viewBox。没有 viewBox 的谱面（BWV 578 就是）
+// 会让 VBH=0 → SCALE=Infinity → 宽高 NaN → 整张谱面不渲染。这里显式拦下，避免静默出空帧。
+if (!(isFinite(VBW) && isFinite(VBH) && VBW > 0 && VBH > 0 && isFinite(SCALE) && SCALE > 0)) {
+  document.title = 'ERROR: invalid svg size ' + VBW + 'x' + VBH;
+  throw new Error('invalid svg size: ' + VBW + 'x' + VBH);
+}
+svg.setAttribute('width', VBW * SCALE);
+svg.setAttribute('height', VBH * SCALE);
+svg.style.display = 'block';
+const el = new Map();
+svg.querySelectorAll('g[id]').forEach(g => el.set(g.id, g));
+const on = new Map(), off = new Map();
+(D.timemap || []).forEach(ev => {
+  (ev.on || []).forEach(id => { if (!on.has(id)) on.set(id, ev.tstamp / 1000); });
+  (ev.off || []).forEach(id => { if (!off.has(id) && on.has(id)) off.set(id, ev.tstamp / 1000); });
+});
+const notes = [...on.entries()].map(([id, t0]) => ({ id, t0, t1: off.get(id) ?? t0 + 0.4, e: el.get(id) })).filter(n => n.e);
+const sr = svg.getBoundingClientRect();
+const anchors = [];
+notes.forEach(n => {
+  const r = n.e.getBoundingClientRect();
+  const x = (r.left - sr.left) / SCALE;
+  if (Number.isFinite(x) && x >= 0 && x <= VBW) anchors.push([n.t0, x]);
+});
+anchors.sort((a, b) => a[0] - b[0]);
+const AT = anchors.map(a => a[0]), AX = anchors.map(a => a[1]);
+for (let i = 1; i < AX.length; i++) if (AX[i] < AX[i - 1]) AX[i] = AX[i - 1];
+function xAt(t) {
+  if (!AT.length) return 0;
+  if (t <= AT[0]) return AX[0];
+  if (t >= AT[AT.length - 1]) return AX[AX.length - 1];
+  let lo = 0, hi = AT.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (AT[m] <= t) lo = m; else hi = m; }
+  const f = (t - AT[lo]) / Math.max(1e-6, AT[hi] - AT[lo]);
+  return AX[lo] + (AX[hi] - AX[lo]) * f;
+}
+const PLAY_X = 384, LEAD = 0.12, TOP = 30;   // 384 = 1920×20%
+window.renderAt = function (t) {
+  const tt = Math.max(0, t);
+  score.style.transform = `translate(${PLAY_X - SCALE * xAt(tt)}px, ${TOP}px)`;
+  for (const n of notes) {
+    const s = tt >= n.t0 - 0.03 && tt <= n.t1 + 0.02;
+    const q = !s && tt >= n.t0 - LEAD && tt < n.t0 - 0.03;
+    if (n._s !== s) { n._s = s; n.e.classList.toggle('on', s); }
+    if (n._q !== q) { n._q = q; n.e.classList.toggle('near', q); }
+  }
+};
+window.renderAt(0);
+window.READY = true;
+</script></body></html>

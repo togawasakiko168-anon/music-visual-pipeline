@@ -25,12 +25,18 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 
 ## 一、环境
 
-| 项 | 路径 / 值 |
-|---|---|
-| Node | 22.x（实测 v22.14.0；系统自带的老 Node 如 v6 不能用，装 Node 22 并把它的目录放到 PATH 最前） |
-| Python | 自建 venv（verovio/music21/librosa/numpy/scipy/numba/partitura/parangonar） |
-| ffmpeg | 9.0.2 |
-| 浏览器 | Edge（DmP 截图）、Chrome Headless Shell（Remotion 首次自动下载） |
+下表按**换曲流程实际需要**列，不再沿用上游实验环境的那一套：
+
+| 项 | 是否必需 | 说明 |
+|---|---|---|
+| Node | 必需 | 22.x（实测 v22.14.0）；老 Node 如 v6 不能用，装 Node 22 并放到 PATH 最前 |
+| npm 依赖 | 必需 | `npm install` 一次；锁定 `verovio 6.3.0`、`remotion 4.0.518`、`three 0.180.0`（见 `package.json`） |
+| Python | 必需，但**只用到标准库** | 3.10+；`read-music.py` 用 `pathlib/argparse/zipfile/xml.etree/struct/json`，`_build_voicealign.py` 用 `json/pathlib/statistics/collections`。**不需要 venv，不需要 music21 / verovio / librosa / numpy / partitura** |
+| ffmpeg | 仅转录音/自行合成时需要 | 4.2.1 的录音转码；三维母版渲染本身不用 ffmpeg |
+| Chrome | 必需（自动） | 由 Remotion 首次下载到 `node_modules\.remotion\chrome-headless-shell`；`engrave` 步骤不需要，但 `note-geometry.mjs` 一调用就会触发下载 |
+| Edge | 不需要 | 仅上游 DmP 的 CDP 截图用，本仓库换曲流程不涉及 |
+
+历史实验期的 `verovio/music21/librosa/numpy/scipy/numba/partitura/parangonar` 属于 DmP 上游，**不要按那张表去建 venv**。
 
 约定：`npm.cmd`/`npx.cmd`（禁 `npm.ps1`）；先 `$env:PATH="$node;$env:PATH"`；渲染前 `TEMP/TMP` 指到项目内；装包用 `--registry=https://registry.npmmirror.com`。
 
@@ -128,15 +134,15 @@ $env:TIMEMAP="off"   # 跳过按旧小节表算的 ssv 指纹检查
 & $py -X utf8 demo\build_score.py --movement 1 --range 1-<末小节> --out demo\build
 ```
 
-`build_score.py` 必须加 `"svgViewBox": True`（Verovio 6.4.1 默认不给外层 viewBox，否则播放页坐标全错）。
+`build_score.py` 必须加 `"svgViewBox": True`（上游当时用 Verovio 6.4.1，默认不给外层 viewBox，否则播放页坐标全错）。
 
 ### 4.2 DancingNotes 素材（**换曲的正规入口**）
 
 在 `pipeline\DancingNotes\` 下按顺序执行。每一步的产物是下一步的输入，跳步必失败。
 
 ```powershell
-# 0. 前置：Node 22；npm install 已跑过；Chrome 会在第 3 步首次自动下载（约 150 MB）
-#    read-music.py 需要 Python + music21；engrave.mjs 用 npm 的 verovio 6.3.0，不需要 Python verovio
+# 0. 前置：Node 22 + npm install；Python 3.10+（两个 .py 只用标准库）；Chrome 在第 3 步首次自动下载（约 150 MB）
+#    engrave.mjs 用 npm 的 verovio 6.3.0（package.json 锁定），与 Python 的 verovio 包无关
 cd pipeline\DancingNotes
 
 # 1. 解析谱面与演奏 —— 只吃 MXL（zip + META-INF/container.xml），普通 .musicxml 先打成 .mxl
@@ -184,9 +190,17 @@ ffmpeg -v error -y -i <新录音>.mp3 -ar 48000 -ac 2 -c:a pcm_s16le public\scor
 
 **`musicDuration` 不从任何数据里读。** 它既不由 `music-analysis.json` 推出，也不由 ffprobe 读出，就是脚本里写死的 `120.45`，必须人工填成新录音的时长（秒，两位小数）。
 
-**为什么音频不参与渲染、却仍必须对齐：** 母版用 `--muted`，音轨不进入渲染；但 `musicDuration` 决定 `durationInFrames = ceil(musicDuration×fps) + INTRO_FRAMES`（`src\compositions.tsx:9`）。填错一小时，母版长度就和录音对不上，别人拿母版合成时会整体错位。
+**为什么音频不参与渲染、却仍必须对齐：** 母版用 `--muted`，音轨不进入渲染；但 `musicDuration` 决定 `durationInFrames = ceil(musicDuration×fps) + INTRO_FRAMES`（`src\compositions.tsx:9`）。填错一秒，母版长度就和录音对不上，别人拿母版合成时会整体错位。
 
-验证：`ffprobe` 母版时长应与录音之差不超过 1 帧（1/60 s）。
+**验证口径（不要用"和录音只差 1 帧"去量）：** 母版时长 = `durationInFrames / FPS`，其中 `durationInFrames` **包含入场帧**，因此必然比录音长 `INTRO_FRAMES` 帧左右。以样例核对：`120.45×60 = 7227` → `ceil = 7227` → `+5 = 7232` 帧 → `7232/60 = 120.5333 s`，比录音 120.45 s 多 5 帧（≈83 ms），**这是正常的**。
+
+正确判据：
+
+```
+(durationInFrames − INTRO_FRAMES) / FPS  −  录音时长  ≤ 1 帧（1/60 s）
+```
+
+即先扣掉 5 帧入场，再和录音比；直接比 `durationInFrames/FPS` 会永远差 5–6 帧，误判成"时长错了"。
 
 ### 4.3 渲染（第一段可执行；第二段是 DmP 谱带，**存档，不可执行**）
 
@@ -299,7 +313,7 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 
 ## 六、踩过的坑
 
-1. **谱面整片空白** → Verovio 6.4.1 外层无 `viewBox`、内层无宽高 → `svgViewBox:True`；仍不适配「单系统」版面，最终自写 `ribbon.html`（只平移 + 染色）。
+1. **谱面整片空白** → Verovio（**上游实验期为 6.4.1；本仓库 npm 包定版 6.3.0**）外层无 `viewBox`、内层无宽高 → `svgViewBox:True`；仍不适配「单系统」版面，最终自写 `ribbon.html`（只平移 + 染色）。
 2. **球体发白** → `multiplyScalar(1.9)` 三通道饱和 → 降 1.28/1.02。
 3. **星芒不可见** → ① 判定用了 `motion.to`（连奏时指向下一个音）；② 射线 5px 半宽缩放后被抗锯齿抹平。
 4. **十字像贴纸** → `Sprite` 永远正对相机 → 改 `mesh+plane`，`rotation=[-π/2,0,0]` 共面。
@@ -323,7 +337,7 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 - **Alpha**：读 PNG `mode` 与 alpha 统计（非零像素数、max），不看 CSS。
 - **逐帧扫描**：`ffmpeg -vf scale=480:270` 抽全帧，统计亮度均值/逐帧差/近白占比。
   ⚠️ 本文件此前的「亮度 72.8–80.5」是**换金蓝配色之前**测得，配色与倍率改动后**未复测**；下一版必须先重跑再引用。
-- **ffprobe**：宽高/帧率/时长与配置一致。
+- **ffprobe**：宽高/帧率与配置一致；时长按 4.2.1 的口径核对（先扣 `INTRO_FRAMES`，再与录音比，差 ≤1 帧）。
 - **音频唯一性**：只用一次 mp3，`adelay=83`；不要用 DmP 自带混音的 mp4。
 
 ## 八、已知边界

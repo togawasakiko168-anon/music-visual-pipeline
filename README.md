@@ -44,7 +44,7 @@ DancingNotes is a 3D music score stage engine built with Remotion and Three.js, 
 
 ```
 npm install
-npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
+npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle --concurrency=2
 ```
 
 渲染结果是完整的三维音符舞台母版。
@@ -159,7 +159,7 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 
 | 问题        | 根因                                       | 修法                                                |
 | --------- | ---------------------------------------- | ------------------------------------------------- |
-| 谱面整片空白    | Verovio 输出的外层 `<svg>` 缺少 `viewBox`（本仓库定版 6.3.0） | 排谱时启用 `"svgViewBox": True`                        |
+| 谱面整片空白    | Verovio 输出的外层 `<svg>` 缺少 `viewBox`（npm 侧定版 6.3.0；Python 侧 6.4.1，两个包版本不同） | 排谱时启用 `"svgViewBox": True`                        |
 | 球体全白      | `multiplyScalar(1.9)` 导致 RGB 三通道饱和       | 将系数调整为 1.28 / 1.02                                |
 | 星芒不可见     | 音符判定对象错误，且射线过细，被抗锯齿抹平                    | 改用刚落地的音符判定，并加宽射线                                  |
 | 星芒像贴纸     | `Sprite` 始终正对相机                          | 改用 `mesh + plane`，使其与谱面共面                         |
@@ -211,7 +211,7 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 - 建立确定性逐帧渲染流程：渲染时间由帧号与帧率推导，不依赖系统时钟。
 - 完成样例曲的音画同步与三维舞台表现。
 
-三个上游项目的 MIT 许可原文均收录于 `licenses/`，逐文件归属见 `pipeline/DancingNotes/ATTRIBUTION.md`。
+三个上游项目的许可原文均逐字节收录于 `licenses/`（本地文件与上游 `LICENSE` 的 git blob sha 一致），逐文件归属见 `pipeline/DancingNotes/ATTRIBUTION.md`。其中 **score-sync-guide 的 LICENSE 主体是 MIT**，末尾另有一段说明其 vendored 子目录的归属，GitHub 因此把该仓库标为 `NOASSERTION`；以 `licenses/LICENSE-score-sync-guide.txt` 的原文为准，不要按仓库页面的标签替上游认定许可类型。
 
 ## 二进制与仓库体积规则
 
@@ -294,7 +294,7 @@ pipeline/docs/
 ```
 cd pipeline/DancingNotes
 npm install
-npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
+npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle --concurrency=2
 ```
 
 渲染参数与实测耗时见上文「实测数据」。

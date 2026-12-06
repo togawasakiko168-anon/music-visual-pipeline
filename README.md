@@ -2,241 +2,314 @@
 
 **三维音乐谱面舞台引擎**，基于 Remotion + Three.js，附带一首完整样例曲。
 
-把 **MusicXML 乐谱 + MIDI 演奏 + 录音** 渲染成一块倾斜的三维谱面舞台：按声部着色的发光球沿真实符头跳跃，身后拖连续丝带尾迹；1920×1080 / 60fps。
+DancingNotes 将 **MusicXML 乐谱、MIDI 演奏与录音**转化为一座倾斜的三维谱面舞台：发光音符球沿真实符头位置跳跃，身后拖出连续的丝带尾迹。样例输出为 1920×1080 / 60fps。
+
+DancingNotes is a 3D music score stage engine built with Remotion and Three.js, accompanied by a complete sample performance. It transforms MusicXML scores, MIDI performances, and audio recordings into a rendered 3D stage, where glowing notes move along their engraved positions and leave flowing light trails. The rendering pipeline combines score engraving, note-to-performance alignment, and deterministic frame-by-frame rendering. The repository includes the stage engine and the materials needed to reproduce its sample performance. Start with the quick-start guide below to install the dependencies and render the project on Windows. DancingNotes is a personal technical artwork and rendering project, rather than a one-click, general-purpose score-to-video application.
 
 ![三维音符舞台](docs/demo.gif)
 
 ![cover](docs/cover.jpg)
 
-> 仓库内代码与文档为 MIT；`examples/praeludium/` 的谱面、MIDI、录音为作者本人作品，以 **CC BY 4.0** 分发。
+> 仓库内代码与文档采用 MIT 许可；`examples/praeludium/` 中的谱面、MIDI 与录音为作者本人作品，采用 **CC BY 4.0** 许可。
 
 ## 效果
 
-- 倾斜的三维谱面舞台：按声部着色的发光球沿真实符头跳跃，带连续丝带尾迹与落点涟漪
-- 声部配色：金色（高音区）/ 蓝色（低音区）共四档
-- 输出：1920×1080 / 60fps / H.264 + AAC，120.45 s
+- **三维谱面舞台**：倾斜的谱面上，发光音符球沿真实符头位置跳跃，伴随连续丝带尾迹与落点涟漪。
+- **声部配色**：金色与蓝色为主，按音区分为四档。
+- **成片规格**：1920×1080 / 60fps / H.264 + AAC，时长 120.45 s。
 
-> 上方那层「横向同步谱带 + 播放线」出自同一项目的上游分析管线（DmP），**不在本仓库**。仓库交付的是下方三维舞台这一层，可独立渲染。
+## 怎么用
 
-## 怎么用（三条路，按你的身份选一条）
+根据你的目的，选择下面一种方式。
 
-### A. 只想看片 —— 无需安装任何东西
+### A. 只想看片：无需安装
 
-打开 **[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**，点 `Praeludium_v1.1_1080p60.mp4` 下载，双击播放。结束。
+打开 [**Release v1.1.0**](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)，下载 `Praeludium_v1.1_1080p60.mp4`，即可播放。
 
-### B. 想自己跑一遍 —— 需要 Node.js 22
+### B. 想自己渲染：需要 Node.js 22
 
-1. 本页右上下拉 **Code → Download ZIP**（不用装 git），解压；
-2. 装 [Node.js 22](https://nodejs.org)（系统若是很老的 Node，会直接报语法错误）；
-3. 进入 `pipeline/DancingNotes/`，按顺序双击：
-   - `01_check_env.bat` — 检查环境缺什么
-   - `02_install.bat` — 安装依赖（首次约 300 MB，含 Chrome Headless Shell）
-   - `03_render.bat` — 渲染 `out.mp4`（作者机器约 5 分钟，含建包时间）
-4. 完成后该目录出现 `out.mp4`。
+1. 在本页右上方选择 **Code → Download ZIP**，下载并解压仓库，无需安装 Git。
+2. 安装 [Node.js 22](https://nodejs.org)。
+3. 进入 `pipeline/DancingNotes/`，依次双击以下脚本：
+   - `01_check_env.bat`：检查运行环境。
+   - `02_install.bat`：安装依赖。首次安装约需下载 300 MB，包括 Chrome Headless Shell。
+   - `03_render.bat`：执行渲染，生成 `out.mp4`。
+4. 渲染完成后，`pipeline/DancingNotes/` 目录下会出现 `out.mp4`。
 
-> 等价命令行：`npm install` → `npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --gl=angle`
+**耗时参考**：依赖安装完成后，作者机器上的渲染耗时约 5.2 分钟。实际时间受硬件配置影响。
 
-**能跑出什么**：三维音符舞台母版，一条完整的 120.45 s 成片（无谱带层）。
-**跑不出什么**：谱带那半条管线不在本仓库，因此**合不出带谱带的完整成片**。
-
-### C. 想让 AI 助手照做 —— 把技能文档交给它
-
-仓库里带着一份技能文档：`skills/dancing-notes-gpu/SKILL.md`（13 KB，含全部参数、流程、17 条踩坑记录）。
-把下面这段发给对方的 AI：
+等价命令行：
 
 ```
-读 https://github.com/togawasakiko168-anon/music-visual-pipeline 里的
-skills/dancing-notes-gpu/SKILL.md 和 pipeline/docs/实验记录-数据对齐修复.md，
-然后按我要做的任务，基于 pipeline/DancingNotes 这套工程来做。
-注意：仓库只含三维舞台，不含谱带管线；换曲子需要我提供 MusicXML + MIDI + 录音。
+npm install
+npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
 ```
 
-支持技能机制的助手，可把 `skills/dancing-notes-gpu/` 整个目录放进自己的 skills 目录，用 `/dancing-notes-gpu` 调用。
+渲染结果是完整的三维音符舞台母版。
 
-### 关于「即拿即用」的边界
+### C. 想让 AI 助手协助开发：使用项目技能文档
 
-这**不是**一个上传乐谱就自动出片的工具，也不是 exe 安装包：
+仓库提供了一份 GPU 渲染技能文档：
 
-- 需要 Node.js 环境（没有打包成 exe，因为要捆绑 Node + Chrome + ffmpeg，体积上 GB，且涉及 Remotion 非 OSI 许可与 ffmpeg 构建许可的分发问题）；
-- 只覆盖 Windows 路径（脚本、Edge/CDP 截图、Remotion + ANGLE）；
-- 换曲子属于工程活：要准备 MusicXML + MIDI + 录音，并按 `SKILL.md` 第五节重跑对齐。
+`skills/dancing-notes-gpu/SKILL.md`
 
-**最接近「即拿即用」的用法是 B**：下载 ZIP → 双击三个 bat → 十分钟内看到三维母版。
+文件约 13 KB，包含工程参数、操作流程与 17 条踩坑记录。
+
+可以将下面的任务说明发送给支持读取 GitHub 仓库的 AI 助手：
+
+```
+读取 https://github.com/togawasakiko168-anon/music-visual-pipeline 中的：
+skills/dancing-notes-gpu/SKILL.md
+pipeline/docs/实验记录-数据对齐修复.md
+
+然后根据我的任务，基于 pipeline/DancingNotes 这套工程开展工作。
+
+换曲子需要我提供 MusicXML、MIDI 和录音。
+```
+
+支持技能机制的 AI 助手，也可以将 `skills/dancing-notes-gpu/` 整个目录放入自己的 skills 目录，再通过 `/dancing-notes-gpu` 调用。
+
+### 关于使用条件
+
+这不是一个上传乐谱就能自动生成视频的工具，也不是独立的 EXE 安装包。
+
+- **运行环境**：需要 Node.js 环境。项目没有打包为 EXE：完整捆绑 Node.js、Chrome 与 ffmpeg 会显著增加分发体积，也涉及 Remotion 与 ffmpeg 的许可及分发问题。
+- **平台范围**：目前只覆盖 Windows 路径，包括批处理脚本、Remotion 与 ANGLE 渲染配置。
+- **更换曲目**：需要准备 MusicXML、MIDI 与录音，并按照 `SKILL.md` 第五节重新执行音符与演奏事件对齐。
+
+对于希望亲自运行项目的人，最直接的入口是 B：下载 ZIP、安装依赖、运行三个批处理脚本。
 
 ## 视频
 
-> 成片 88.8 MiB（93.2 MB），不进 git 历史（二进制膨胀无法回头）。
-> 下载成片：**[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**（1080p60 / 120.45 s / 88.8 MiB，最终版）
+> 成片体积：88.8 MiB（93.2 MB；93,159,985 B），不纳入 Git 历史。
 >
-> 在线观看：**[B 站 · 【3D滚动乐谱可视化】当你从小学钢琴，但没学过作曲 be like:](https://www.bilibili.com/video/BV1ytkxzMEZS)**
+> **最终版下载：[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**\
+> `Praeludium_v1.1_1080p60.mp4`，1080p60 / 120.45 s。
 >
-> ⚠️ **B 站上的是早期原始版本**（旧数据、旧运动参数），与下方 Release 附件不是同一版；以 Release 附件为最终版本。
+> 在线观看：[B 站 · 【3D滚动乐谱可视化】当你从小学钢琴，但没学过作曲 be like:](https://www.bilibili.com/video/BV1ytkxzMEZS)
 >
-> 待填时可用 `examples/praeludium/` 自行渲染出同一条**三维母版**（不含谱带层）。
+> **注意：B 站视频是早期原始版本**，使用旧数据与旧运动参数。Release 附件才是最终版本。
+>
+> `examples/praeludium/` 提供了复现样例所需的素材，可以重新渲染出对应的三维舞台母版。
 
 ## 架构
 
-实线＝本仓库交付、可运行的链路；虚线＝上游输入，**不包含在本仓库**。
+实线表示本仓库交付、可运行的链路；虚线表示上游输入，**不包含在本仓库**。
 
 ```
         ┌──────────── 本仓库 ────────────────────────────────────────────────┐
-MusicXML ─► 读谱 (read-music.py) ─► Verovio 排谱 (engrave.mjs)
-   MIDI ─► ─► 符头坐标 (note-geometry.mjs) ─► 音符—演奏对齐 (_build_voicealign.py)
+MusicXML ─► 读谱 (read-music.py) ─► Verovio 排谱 (engrave.mjs) ─► 符头坐标 (note-geometry.mjs)
+   MIDI ────────────────────────────────────────────────────► 音符—演奏对齐 (_build_voicealign.py)
         │   ─► score-data.json ─► Remotion + Three.js 逐帧渲染 ─► 三维母版 mp4 ──┐
         └──────────────────────────────────────────────────────────────────────┘
-                                                                                 │
-  ┄┄ 上游（DmP，未包含）：谱带分析 → 逐小节对齐 → 透明 PNG 谱带 + 播放线 ┄┄ ─────┤
-                                                                                 ▼
-                                              完整成片 = 三维母版 + 谱带 PNG，ffmpeg 合成，音频只加一次
-                                              （本仓库只产出等号左边那一项）
+                                                                                │
+  ┄┄ 上游（DmP）：谱带分析 → 逐小节对齐 → 透明 PNG 谱带 + 播放线 ┄┄ ────────────┤
+                                                                                ▼
+                                      完整成片 = 三维母版 + 谱带 PNG
+                                      ffmpeg 合成，音频只加入一次
+                                      （本仓库交付的是等号左边这一项）
 ```
 
 ## 环境
 
-| 组件 | 版本 / 位置建议 |
-|---|---|
-| Node | 22.x（系统 Node 太老会装不上 Remotion） |
-| Python | 3.10+，建议 venv（verovio / music21 / librosa / numpy / scipy / numba） |
-| ffmpeg | 6+ |
-| 浏览器 | Chrome Headless Shell（Remotion 自动下载）。Edge 只用于上游 DmP 的 CDP 截图，**跑本仓库不需要** |
+| 组件      | 版本 / 位置建议                                                      |
+| ------- | -------------------------------------------------------------- |
+| Node.js | 22.x                                                           |
+| Python  | 3.10+，建议使用 venv；依赖包括 verovio、music21、librosa、numpy、scipy、numba |
+| ffmpeg  | 6+                                                             |
+| 浏览器     | Chrome Headless Shell，由 Remotion 自动下载                          |
 
-Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从国内装包可用 `--registry=https://registry.npmmirror.com`。
+Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 
-## 完整流程（换曲子时看这里）
+**Windows 注意事项：**
 
-完整步骤见 [`skills/dancing-notes-gpu/SKILL.md`](skills/dancing-notes-gpu/SKILL.md)，包含：
+- 使用 `npm.cmd` 执行 npm 命令。
+- 渲染前将 `TEMP` / `TMP` 指向项目内目录。
+- 国内网络环境下安装依赖，可使用 `--registry=https://registry.npmmirror.com`。
 
-1. ~~DmP 上游：体检 → 逐小节对齐 → 三级对齐 → 单行排谱~~（**不在本仓库**）
-2. DancingNotes：读谱 → Verovio 制谱 → 符头坐标 → 音符映射（**本仓库只含这一步的代码**）
-3. GPU 渲染（`--gl=angle --bundle-cache=false`）
-4. ffmpeg 合成（上游 PNG 序列延后 `INTRO_FRAMES`；本仓库可单独输出无谱带母版）
+## 完整流程
 
-## 几个关键结论（踩坑换来）
+更换曲目或重新构建样例时，建议先阅读 `skills/dancing-notes-gpu/SKILL.md`。
 
-| 问题 | 根因 | 修法 |
-|---|---|---|
-| 谱面整片空白 | Verovio 6.4.1 外层 `<svg>` 无 `viewBox` | 排谱加 `"svgViewBox": True` |
-| 球体全白 | `multiplyScalar(1.9)` 三通道饱和 | 降到 1.28 / 1.02 |
-| 星芒不可见 | 判定读错音符 + 射线过细被抗锯齿抹平 | 用“刚落地的音”判定 + 加宽射线 |
-| 星芒像贴纸 | `Sprite` 永远正对相机 | 改 `mesh + plane`，与谱面共面 |
-| 尾迹折断 | 分段 Tube 拼接 | 单条三角带 + 侧向量符号继承 |
-| 改了源码不生效 | `npm run render` 复用 Webpack 缓存 | `npx remotion render ... --bundle-cache=false` |
+本仓库的主要处理流程：
 
-完整清单（12 条）在技能文件里。
+1. 读取 MusicXML 与 MIDI。
+2. 使用 Verovio 排谱，生成 SVG 谱面。
+3. 提取 SVG 中的音符符头坐标。
+4. 将谱面音符与演奏事件进行映射。
+5. 使用 Remotion + Three.js 逐帧进行 GPU 渲染。
+
+完整成片还需要将三维母版与上游生成的谱带 PNG 合成，并统一加入音频。
+
+## 几个关键结论
+
+开发过程中遇到的部分问题及其解决方式：
+
+| 问题        | 根因                                       | 修法                                                |
+| --------- | ---------------------------------------- | ------------------------------------------------- |
+| 谱面整片空白    | Verovio 6.4.1 输出的外层 `<svg>` 缺少 `viewBox` | 排谱时启用 `"svgViewBox": True`                        |
+| 球体全白      | `multiplyScalar(1.9)` 导致 RGB 三通道饱和       | 将系数调整为 1.28 / 1.02                                |
+| 星芒不可见     | 音符判定对象错误，且射线过细，被抗锯齿抹平                    | 改用刚落地的音符判定，并加宽射线                                  |
+| 星芒像贴纸     | `Sprite` 始终正对相机                          | 改用 `mesh + plane`，使其与谱面共面                         |
+| 尾迹折断      | 使用分段 Tube 拼接                             | 改为单条三角带，并继承侧向量符号                                  |
+| 修改源码后效果不变 | `npm run render` 复用了 Webpack 缓存          | 使用 `npx remotion render ... --bundle-cache=false` |
+
+完整问题清单共 12 条，见技能文档。
 
 ## 示例素材
 
-`examples/praeludium/` 含作者本人创作的谱面、MIDI 与录音，用来验证整条链路：
+`examples/praeludium/` 包含作者本人创作的谱面、MIDI 与录音，用于验证工程链路。
 
-| 文件 | 体积 | 说明 |
-|---|---|---|
-| `Praeludium.musicxml` | 0.58 MB | 108 小节，实写前 30 小节 |
-| `Praeludium.mid` | 0.01 MB | 同谱导出的演奏 MIDI |
-| `Praeludium.mp3` | 4.60 MB | 录音 120.48 s / 320 kbps |
+| 文件                    | 体积      | 说明                     |
+| --------------------- | ------- | ---------------------- |
+| `Praeludium.musicxml` | 0.58 MB | 108 小节，实写前 30 小节       |
+| `Praeludium.mid`      | 0.01 MB | 从同一谱面导出的演奏 MIDI        |
+| `Praeludium.mp3`      | 4.60 MB | 录音 120.48 s / 320 kbps |
 
-- 作曲 / 录音：**平山orz**；演奏由谱面导出的 MIDI 生成。**CC BY 4.0**，使用时请署名。
-- 曲名说明：`Praeludium in D minore` 是巴洛克常见体裁标题（Böhm、Buxtehude（BuxWV 140）、Scheidemann 均有同名作品）；**`Flos inter paginas positus` 为本作副标题，全名 `Praeludium in D minore——Flos inter paginas positus` 为原创作品，与上述作品无关。**
-- 成片体积大，不进仓库，见上文「视频」。
+- 作曲 / 录音：**平山orz**。演奏音轨由谱面导出的 MIDI 生成。示例素材采用 **CC BY 4.0**，使用时请署名。
+- 曲名说明：`Praeludium in D minore` 是巴洛克时期常见的体裁标题，Böhm、Buxtehude（BuxWV 140）、Scheidemann 均有同名作品。**`Flos inter paginas positus` 为本作副标题**；完整标题 `Praeludium in D minore——Flos inter paginas positus` 指向本作原创作品，与上述作品无关。
+- 完整成片请从上文 Release 下载。
 
 ## 致敬上游
 
-这个项目站在别人的肩膀上，说清楚比含糊过去更重要：
+这个项目站在别人的肩膀上。把来源说清楚，比含糊过去更重要。
 
-- **DancingNotes（SyanChen7）**：整个「发光球沿谱面跳 + 发光尾迹」的视觉概念和场景骨架来自这个 MIT 模板。第一次看到那个球在纸面上跳、身后拖着光的时候，是真的会被打动——不是因为它技术多复杂，而是那个想法本身就很美。**佩服。**
-- **score-sync-guide、score-sync-video**：谱面同步与逐小节对齐的思路、`read-music.py` 的流程，都源自这两位作者。
-- **Verovio / Remotion / Three.js**：排谱、逐帧渲染、三维这三样基础设施，没有它们这个项目根本不会存在。
+- **DancingNotes（SyanChen7）**：发光球沿谱面跳跃、身后拖出发光尾迹的视觉概念与场景骨架，来自这个 MIT 模板。第一次看到那个球在纸面上跳、身后拖着光的时候，是真的会被打动——不是因为它技术多复杂，而是那个想法本身就很美。佩服。
+- **score-sync-guide、score-sync-video**：谱面同步与逐小节对齐的思路，以及 `read-music.py` 的流程，源自这两位作者。
+- **Verovio / Remotion / Three.js**：排谱、逐帧渲染与三维场景所依赖的基础设施。没有它们，这个项目就无从实现。
 
-本项目在此基础上做的是：把运动与时间对齐重写（逐声部加权 DP、区间断点检测）、把两条渲染管线接起来并校音画同步（完整成片的合成属于项目全貌；本仓库只交付三维舞台这一条）、以及这一首曲子本身。
+在这些工作的基础上，本项目进一步完成了：
 
-三个上游的 MIT 许可原文都收在 [`licenses/`](licenses/) 里，逐文件归属见 [`pipeline/DancingNotes/ATTRIBUTION.md`](pipeline/DancingNotes/ATTRIBUTION.md)。
+- 重写运动与时间对齐逻辑：逐声部加权动态规划（DP），并保证演奏事件全局唯一，冲突按时间残差消解。
+- 改进尾迹断点判定：使用区间级事件边界检测，而不是单纯依赖离散采样点之间的距离。
+- 建立确定性逐帧渲染流程：渲染时间由帧号与帧率推导，不依赖系统时钟。
+- 完成样例曲的音画同步与三维舞台表现。
+
+三个上游项目的 MIT 许可原文均收录于 `licenses/`，逐文件归属见 `pipeline/DancingNotes/ATTRIBUTION.md`。
 
 ## 二进制与仓库体积规则
 
-一条明确阈值，避免「哪些能进 git」变成临时决定：
+为避免文件是否入库变成临时决定，仓库采用统一的 **1.5 MB** 文件管理阈值。
 
-- **≤ 1.5 MB 的复现必需文件入库**：`public/score/score.svg`（1,054,421 B）、`src/score-data.json`（599 KB）、对齐中间产物（898,442 B / 110,606 B）、`examples/` 的谱面与 MIDI。
-- **> 1.5 MB 的文件不入库**，走 Release 附件，或由脚本生成。
-- 三条例外，都写明理由：
+- **≤ 1.5 MB：复现必需文件入库。** 例如 `public/score/score.svg`（1,054,421 B）、`src/score-data.json`（599 KB）、对齐中间产物（898,442 B / 110,606 B），以及 `examples/` 中的谱面与 MIDI。
+- **> 1.5 MB：不入库。** 根据用途通过 Release 分发，或由脚本生成。
 
-  1. `examples/praeludium/Praeludium.mp3`（4.6 MB）——样例曲录音，缺它无法离线重跑换曲流程；
-  2. `public/score/piano.wav`（23 MB）——**不入库**，由 `02_install.bat` 从上面那个 mp3 现生成（48 kHz / 立体声 / 16 bit）；
-  3. 成片 mp4（88.8 MiB）——**只走 [Release](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**，不进 git 历史。
+三个特殊文件的处理方式：
+
+1. `examples/praeludium/Praeludium.mp3`（4.6 MB）：样例曲录音。保留在仓库中，便于离线重跑换曲流程。
+2. `public/score/piano.wav`（23 MB）：不入库，由 `02_install.bat` 从上述 MP3 生成，格式为 48 kHz / 立体声 / 16 bit。
+3. 成片 MP4（88.8 MiB）：**只通过 [Release](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0) 分发**，不进入 Git 历史。
 
 ## 许可
 
-- 代码与文档：MIT，见 [`LICENSE`](LICENSE)
-- 示例音乐（`examples/praeludium/`）：CC BY 4.0，见 [`examples/README.md`](examples/README.md)
-- 上游依赖的完整许可原文：[`licenses/`](licenses/)；归属说明见 [`NOTICE.md`](NOTICE.md)
+- 代码与文档：MIT，见 `LICENSE`。
+- 示例音乐（`examples/praeludium/`）：CC BY 4.0，见 `examples/README.md`。
+- 上游依赖的完整许可原文：`licenses/`；归属说明见 `NOTICE.md`。
 
-## 实测数据（Praeludium，120.45 s）
+## 实测数据
 
-| 项 | 数值 |
-|---|---|
-| 3D 渲染 | 7,232 帧 / **5.2 分钟**（作者机器，`--gl=angle`，concurrency 2，**CPU 未记录**；换硬件可能差数倍） |
-| 谱带合成 | 7,227 张透明 PNG + 单路音频，**42 秒**（上游 DmP，**不在本仓库**，仅作完整成片的参考） |
-| 成片 | 1920×1080 / 60fps / 120.45 s / 88.8 MiB（93,159,985 字节） |
-| 音画同步 | 音频延迟 **+82.99 ms**，等于 PNG 延后的 5 帧（83.33 ms），实测互相关 0.9997 |
-| 尾迹断点 | 区间事件边界检测；全片 1,850,368 个采样对，漏判 0 |
+以下数据来自样例曲 Praeludium（时长 120.45 s）。
 
-> 注意：短片段渲染会被固定建包时间（20–40 s）主导，不能用来外推长任务耗时。
+| 项目     | 数值                                                                              |
+| ------ | ------------------------------------------------------------------------------- |
+| 3D 渲染  | 7,232 帧 / **5.2 分钟**（作者机器，`--gl=angle`，concurrency 2，**CPU 未记录**；更换硬件后耗时可能相差数倍） |
+| 上游谱带处理 | 7,227 张透明 PNG / **42 秒**                                                        |
+| 成片     | 1920×1080 / 60fps / 120.45 s / 88.8 MiB（93.2 MB；93,159,985 B）                   |
+| 音画同步   | 音频延迟 **+82.99 ms**，对应 PNG 延后的 5 帧（83.33 ms）；实测互相关 0.9997                        |
+| 尾迹断点   | 区间级事件边界检测；全片 1,850,368 个采样对，漏判 0                                                |
+
+### 音符与演奏事件对齐
+
+样例数据采用逐声部加权动态规划（DP）进行音符与演奏事件匹配，并保证 MIDI 事件全局唯一；发生竞争时，按时间残差消解冲突。
+
+| 指标       | 结果                       |
+| -------- | ------------------------ |
+| 对齐覆盖率    | 68% → 88.2%              |
+| 时间残差 P95 | 25.5 ms                  |
+| 声部内列倒退   | 58 → 0                   |
+| 正式事件数    | 1,181                    |
+| 未匹配音符    | 158（约 12%，明确放弃匹配，不制造假匹配） |
+
+> 注意：短片段渲染会受到固定建包时间（约 20–40 s）的显著影响，不能直接用短片段耗时外推长任务。
 
 ## 代码
 
-渲染工程在 `pipeline/DancingNotes/`（Remotion + Three.js），是成片实际使用的代码：
+渲染工程位于 `pipeline/DancingNotes/`，基于 Remotion + Three.js，是最终成片实际使用的代码。
 
 ```
 pipeline/DancingNotes/
   src/
     MusicScoreVisualizer.tsx   场景、球体、尾迹三角带、星芒、Bloom/DOF、相机驱动
     performance.ts             演奏状态机、Hermite 轨迹、弧高、断点检测、落点分组
-    camera.ts  config.ts  voiceColors.ts  types.ts  settings.json
+    camera.ts
+    config.ts
+    voiceColors.ts
+    types.ts
+    settings.json
     score-data.json            音符事件 + 相机关键帧（本项目数据，非第三方）
   scripts/
     read-music.py              MIDI + MusicXML → 分析中间产物
     engrave.mjs                Verovio 排单行谱
-    note-geometry.mjs          SVG 音符头坐标 → geometry json
+    note-geometry.mjs          SVG 音符头坐标 → geometry JSON
     legacy/
       _build_line.py           原始对齐（音高 LCS + 兜底，已归档）
       _build_line_weighted.py  加权全局 DP（单序列，实验，已归档）
-    _build_voicealign.py       **定稿**：逐声部加权 DP + 事件全局唯一 + 冲突残差消解
+    _build_voicealign.py        定稿：逐声部加权 DP + 事件全局唯一 + 冲突残差消解
+
 pipeline/docs/
-  实验记录-数据对齐修复.md        逐声部对齐的根因、方法与结果
-  实验记录-切线限幅.md            共享节点切线限幅实验（未采用）
+  实验记录-数据对齐修复.md       逐声部对齐的根因、方法与结果
+  实验记录-切线限幅.md           共享节点切线限幅实验（未采用）
 ```
 
-安装与渲染：
+### 安装与渲染
 
-```bash
+```
 cd pipeline/DancingNotes
 npm install
 npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
 ```
 
-渲染参数与实测耗时见上文「实测数据」。帧号换算：`frame = t × fps + introFrames`（fps 60, introFrames 5）。
+渲染参数与实测耗时见上文「实测数据」。
 
-**已随仓库提供**的复现材料：
+帧号换算：
 
-- `src/score-data.json`：1181 个音符事件 + 相机关键帧，工程可直接渲染；
-- `public/score/score.svg`：单行谱面纹理（`viewBox="0 0 9530 327"`，与 `score-data.json` 的 `width/height` 同源，1,054,421 B）。这是三维舞台的纸面，**第一帧就要加载**，无它整个工程渲不出任何画面；
-- 音轨 `public/score/piano.wav` 体积大（23 MB）不入库，`02_install.bat` 会用 ffmpeg 从 `examples/praeludium/Praeludium.mp3` 现生成（48 kHz / 立体声 / 16 bit）；
-- `output/analysis/music-analysis.json`、`output/geometry_line.json`：对齐用的两个中间产物；
-- 三个对齐脚本已改为**仓库相对路径**（`ROOT = Path(__file__).resolve().parents[1]`），clone 后无需改路径即可运行：
-
-```bash
-cd pipeline/DancingNotes
-python scripts/_build_voicealign.py     # 重新生成 src/score-data.json
+```
+frame = t × fps + introFrames
 ```
 
-**未随仓库提供**（边界说明）：
+样例配置为 `fps = 60`、`introFrames = 5`。
 
-- 谱带那半条管线（DmP：透明 PNG 谱带 + 播放线）不在本仓库，因此这里能渲出**三维母版**，不能直接合成带谱带的成片；
-- `scripts/read-music.py` 只接受 MXL；普通 `.musicxml` 需先打包成 `.mxl`。
-- 换曲子时 `score.svg` 需用 `scripts/engrave.mjs` 重新排（`node scripts/engrave.mjs <谱>.musicxml public/score/`，输出 `page-1.svg` 改名 `score.svg`），并同步 `score-data.json` 的 `width/height`。
+### 已随仓库提供的复现材料
+
+- `src/score-data.json`：1,181 个音符事件与相机关键帧，可供工程直接渲染。
+- `public/score/score.svg`：单行谱面纹理，`viewBox="0 0 9530 327"`，与 `score-data.json` 中的 `width/height` 同源，文件大小为 **1,054,421 B**。这是三维舞台的纸面纹理，场景从第一帧就需要加载。
+- `public/score/piano.wav`：体积约 23 MB，不入库。运行 `02_install.bat` 时，会使用 ffmpeg 从 `examples/praeludium/Praeludium.mp3` 生成，格式为 48 kHz / 立体声 / 16 bit。
+- `output/analysis/music-analysis.json`、`output/geometry_line.json`：音符与演奏事件对齐所需的两个中间产物。
+- 三个对齐脚本均已改为**仓库相对路径**：`ROOT = Path(__file__).resolve().parents[1]`。Clone 后无需手动修改路径即可运行。
+
+重新生成 `score-data.json`：
+
+```
+cd pipeline/DancingNotes
+python scripts/_build_voicealign.py
+```
+
+### 未随仓库提供
+
+- 上游 DmP 的谱带分析、透明 PNG 谱带与播放线生成流程。
+- `scripts/read-music.py` 目前只接受 MXL；普通 `.musicxml` 文件需要先打包为 `.mxl`。
+- 更换曲目时，需要使用 `scripts/engrave.mjs` 重新排谱，并同步更新 `score-data.json` 中的 `width/height`。例如：
+
+```
+node scripts/engrave.mjs <谱>.musicxml public/score/
+```
+
+脚本输出 `page-1.svg`，需将其改名为 `score.svg`。
 
 ## Author
 
-Created by **DEEPSEEK与其忙碌的助手平山orz** (Creator / Developer).
+Created by **平山orz** (Creator / Developer), with AI-assisted development.
 
 ## 免责
 
-`examples/praeludium/` 之外，仓库不含任何音乐、乐谱、录音或成片。使用本仓库处理他人素材前，请自行确认版权与授权。
+除 `examples/praeludium/` 外，仓库不包含其他音乐、乐谱、录音或成片。使用本仓库处理他人素材前，请自行确认相关版权与授权。

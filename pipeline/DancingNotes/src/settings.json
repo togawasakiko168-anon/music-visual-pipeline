@@ -76,6 +76,33 @@
         "aperture": 0.0008,
         "maxblur": 0.004
       }
+    },
+    "lighting": {
+      "hemisphere": {
+        "sky": "#ffe9c9",
+        "ground": "#3a2b1c",
+        "intensity": 0.55
+      },
+      "key": {
+        "position": [10, 18, -10],
+        "color": "#d2cbdc"
+      }
+    },
+    "scene": {
+      "background": "#0c0a09",
+      "fog": {
+        "near": 26,
+        "far": 78
+      },
+      "ground": {
+        "position": [22, -0.035, 12],
+        "color": "#8a7458"
+      },
+      "vignette": {
+        "clear": 30,
+        "mid": 76,
+        "edge": 110
+      }
     }
   }
 }

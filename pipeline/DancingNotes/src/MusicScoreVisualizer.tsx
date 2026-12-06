@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -515,14 +515,14 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
   );
   return (
     <>
-      <color attach="background" args={['#0c0a09']} />\n      <fog attach="fog" args={['#0c0a09', 26, 78]} />
-      <hemisphereLight args={['#ffe9c9', '#3a2b1c', 0.55]} />
+      <color attach="background" args={[SCENE.background]} />\n      <fog attach="fog" args={[SCENE.background, SCENE.fog.near, SCENE.fog.far]} />
+      <hemisphereLight args={[LIGHTING.hemisphere.sky, LIGHTING.hemisphere.ground, LIGHTING.hemisphere.intensity]} />
       {/* Restore readable paper while preserving the dark palette and emissive contrast. */}
       <ambientLight intensity={STYLE.ambient} />
       <directionalLight
-        position={[10, 18, -10]}
+        position={LIGHTING.key.position as [number, number, number]}
         intensity={STYLE.directional}
-        color="#d2cbdc"
+        color={LIGHTING.key.color}
       />
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
@@ -531,9 +531,9 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
         <planeGeometry args={[data.width * S, (data.height + 100) * S]} />
         <meshStandardMaterial map={texture} roughness={1} metalness={0} color="#f2e2c4" />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[22, -0.035, 12]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={SCENE.ground.position as [number, number, number]}>
         <planeGeometry args={[1000, 1000]} />
-        <meshStandardMaterial color="#8a7458" roughness={1} />
+        <meshStandardMaterial color={SCENE.ground.color} roughness={1} />
       </mesh>
       {voiceGroups.map((g) => (
         <Performer key={g.key} landings={g.landings} color={g.color} t={t} glow={glow} />
@@ -572,7 +572,7 @@ const ReadyVisualizer: React.FC = () => {
         style={{
           pointerEvents: 'none',
           background:
-            'radial-gradient(ellipse at 50% 52%, transparent 30%, rgba(7,5,12,.20) 76%, rgba(3,2,7,.5) 110%)',
+            `radial-gradient(ellipse at 50% 52%, transparent ${SCENE.vignette.clear}%, rgba(7,5,12,.20) ${SCENE.vignette.mid}%, rgba(3,2,7,.5) ${SCENE.vignette.edge}%)`,
         }}
       />
       <Sequence from={INTRO_FRAMES}>

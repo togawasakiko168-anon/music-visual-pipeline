@@ -1,0 +1,15 @@
+# 换曲时上游排谱/对齐环节的 Python 依赖（固定版本，避免 Verovio 升级后 viewBox 行为漂移）
+#
+# 注意：
+#   - 渲染三维母版**不需要** Python，只需要 Node 22 与 npm 依赖。
+#   - 本仓库的 read-music.py / _build_voicealign.py 只用标准库。
+#   - 下面这些包服务于「谱面 → 小节对齐 → 单行谱」那一段（score-sync-guide 流水线）。
+#
+# 安装：python -m pip install -r pipeline/DancingNotes/scripts/requirements.txt
+
+verovio==6.4.1
+music21==10.5.2
+librosa==1.0.1
+numpy==2.5.5
+scipy==1.18.1
+numba==0.68.1

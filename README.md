@@ -49,13 +49,23 @@ npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
 
 渲染结果是完整的三维音符舞台母版。
 
-### C. 想让 AI 助手协助开发：使用项目技能文档
+### C. 想要完整成片：叠加可选谱带
+
+主流程交付的是三维母版（`--muted`）。要得到「三维舞台 + 顶部谱带」的成片，用可选扩展：
+
+1. 读 [extensions/score-ribbon/README.md](extensions/score-ribbon/README.md)
+2. 渲染透明谱带序列（依赖上游排谱产出的 `data.js`）
+3. 按该文档给出的 ffmpeg 命令合成：谱带延后 `0.633333 s`、音频 `adelay=83`、`-t 187.783333`
+
+谱带是可选项；不装它，项目本身就是完整的三维舞台。
+
+### D. 想让 AI 助手协助开发：使用项目技能文档
 
 仓库提供了一份 GPU 渲染技能文档：
 
 `skills/dancing-notes-gpu/SKILL.md`
 
-文件约 13 KB，包含工程参数、操作流程与 17 条踩坑记录。
+文件约 27 KB，包含工程参数、操作流程与 17 条踩坑记录。
 
 可以将下面的任务说明发送给支持读取 GitHub 仓库的 AI 助手：
 
@@ -105,11 +115,11 @@ MusicXML ─► 读谱 (read-music.py) ─► Verovio 排谱 (engrave.mjs) ─�
         │   ─► score-data.json ─► Remotion + Three.js 逐帧渲染 ─► 三维母版 mp4 ──┐
         └──────────────────────────────────────────────────────────────────────┘
                                                                                 │
-  ┄┄ 上游（DmP）：谱带分析 → 逐小节对齐 → 透明 PNG 谱带 + 播放线 ┄┄ ────────────┤
+  谱带扩展（本仓库 extensions/score-ribbon）：透明 PNG 谱带 + 播放线 ───────────┤
                                                                                 ▼
                                       完整成片 = 三维母版 + 谱带 PNG
                                       ffmpeg 合成，音频只加入一次
-                                      （本仓库交付的是等号左边这一项）
+                                      （谱带为可选扩展；排谱/对齐仍属上游）
 ```
 
 ## 环境
@@ -117,7 +127,7 @@ MusicXML ─► 读谱 (read-music.py) ─► Verovio 排谱 (engrave.mjs) ─�
 | 组件      | 版本 / 位置建议                                                      |
 | ------- | -------------------------------------------------------------- |
 | Node.js | 22.x                                                           |
-| Python  | 3.10+，建议使用 venv；依赖包括 verovio、music21、librosa、numpy、scipy、numba |
+| Python  | **仅换曲需要**。3.10+，建议 venv；依赖已固定在 `pipeline/DancingNotes/scripts/requirements.txt`（verovio / music21 / librosa / numpy / scipy / numba）。渲染三维母版不需要 Python |
 | ffmpeg  | 6+                                                             |
 | 浏览器     | Chrome Headless Shell，由 Remotion 自动下载                          |
 
@@ -191,7 +201,7 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 这个项目站在别人的肩膀上。把来源说清楚，比含糊过去更重要。
 
 - **DancingNotes（SyanChen7）**：发光球沿谱面跳跃、身后拖出发光尾迹的视觉概念与场景骨架，来自这个 MIT 模板。第一次看到那个球在纸面上跳、身后拖着光的时候，是真的会被打动——不是因为它技术多复杂，而是那个想法本身就很美。佩服。
-- **score-sync-guide、score-sync-video**：谱面同步与逐小节对齐的思路，以及 `read-music.py` 的流程，源自这两位作者。
+- **[Qiushuii/score-sync-guide](https://github.com/Qiushuii/score-sync-guide)、[tofucurd/score-sync-video](https://github.com/tofucurd/score-sync-video)**：谱面同步与逐小节对齐的思路，以及 `read-music.py` 的流程，源自这两个项目（技能文档里的 `score-sync-guide` / `score-sync-video` 指的就是它们）。
 - **Verovio / Remotion / Three.js**：排谱、逐帧渲染与三维场景所依赖的基础设施。没有它们，这个项目就无从实现。
 
 在这些工作的基础上，本项目进一步完成了：
@@ -314,7 +324,7 @@ python scripts/_build_voicealign.py
 
 ### 未随仓库提供
 
-- 上游 DmP 的谱带分析、透明 PNG 谱带与播放线生成流程。
+- 上游的**谱带分析**（逐小节对齐、小节起点计算）；透明 PNG 谱带的渲染与播放线已由 [`extensions/score-ribbon/`](extensions/score-ribbon/README.md) 提供，但它消费上游产出的 `data.js`，本身不含对齐流水线。
 - `scripts/read-music.py` 目前只接受 MXL；普通 `.musicxml` 文件需要先打包为 `.mxl`。
 - 更换曲目时，需要使用 `scripts/engrave.mjs` 重新排谱，并同步更新 `score-data.json` 中的 `width/height`。例如：
 

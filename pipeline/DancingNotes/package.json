@@ -1,6 +1,6 @@
 {
   "name": "dancing-notes-pipeline",
-  "version": "1.0.2",
+  "version": "1.2.0",
   "private": true,
   "scripts": {
     "studio": "remotion studio src/index.ts",

@@ -98,7 +98,7 @@ const useScoreTexture = () => {
         ));
         image.onload = () => {
           const canvas = document.createElement('canvas');
-          canvas.width = data.width * RENDER.texture.supersample;
+          canvas.width = (data.width + (data.paperTail ?? 0)) * RENDER.texture.supersample;
           canvas.height = (data.height + RENDER.texture.extraHeight) * RENDER.texture.supersample;
           const ctx = canvas.getContext('2d')!;
           ctx.fillStyle = SCORE.paper.texture;
@@ -524,26 +524,18 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
         intensity={STYLE.directional}
         color={LIGHTING.key.color}
       />
+      {/* paperTail extends the SAME textured plane, not a second flat-colour mesh:
+          two materials under the same light produce a visible colour seam at the
+          boundary (the plain plane never gets the texture's multiply). Blank paper
+          is already painted into the canvas fill, so the extension is one more
+          column of paper with no geometry or material added. */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[(data.width * S) / 2, -0.006, ((data.height - 100) * S) / 2]}
+        position={[((data.width + (data.paperTail ?? 0)) * S) / 2, -0.006, ((data.height - 100) * S) / 2]}
       >
-        <planeGeometry args={[data.width * S, (data.height + 100) * S]} />
+        <planeGeometry args={[(data.width + (data.paperTail ?? 0)) * S, (data.height + 100) * S]} />
         <meshStandardMaterial map={texture} roughness={1} metalness={0} color={SCORE.paper.material} />
       </mesh>
-      {/* Blank paper past the last measure. Single-line scores are scrolls, not pages:
-          with CAMERA_TAIL_HOLD the camera stops at the final bar, and without this the
-          frame would show void to the right of the paper. Data-driven and off by
-          default, so existing scenes render byte-identically. */}
-      {(data.paperTail ?? 0) > 0 && (
-        <mesh
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[(data.width + (data.paperTail ?? 0) / 2) * S, -0.006, ((data.height - 100) * S) / 2]}
-        >
-          <planeGeometry args={[(data.paperTail ?? 0) * S, (data.height + 100) * S]} />
-          <meshStandardMaterial roughness={1} metalness={0} color={SCORE.paper.material} />
-        </mesh>
-      )}
       {/* Ground must cover the score: on a long single-line piece the camera travels
           hundreds of units (BWV 578 reaches x≈596) while this plane was fixed at
           1000 wide centred on x=22, so it ended at x=522 and the frame showed void.

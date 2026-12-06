@@ -308,7 +308,7 @@ node scripts/engrave.mjs <谱>.musicxml public/score/
 
 ## Author
 
-Created by **平山orz** (Creator / Developer), with AI-assisted development.
+Created by **DEEPSEEK** 与其忙碌的穷鬼搬运工助手 **平山orz**.
 
 ## 免责
 

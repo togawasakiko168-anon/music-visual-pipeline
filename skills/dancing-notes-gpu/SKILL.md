@@ -5,7 +5,23 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 
 # 音乐可视化双管线 · 定稿实操记录
 
-两个渲染器：**DmP**（Python+CDP 出透明谱带 PNG）与 **DancingNotes**（Remotion+Three 出三维舞台），最后由 ffmpeg 合成，音频只加一次。本文所有数值均在 `Praeludium in D minore——Flos inter paginas positus` 上实测；换曲需重跑映射。
+原始作品由 **DmP** 谱带管线（Python+CDP 出透明谱带 PNG）与 **DancingNotes** 三维舞台（Remotion+Three）两部分共同构成，最后由 ffmpeg 合成为成片，音频只加一次。**本仓库只开放 DancingNotes 这一段**；DmP 上游与最终合成流程不包含在当前交付中。本文所有数值均在 `Praeludium in D minore——Flos inter paginas positus` 上实测；换曲需重跑映射。
+
+## 零、Scope（先读这条，它决定你能交付什么）
+
+**Scope:** 本仓库只包含三维舞台（DancingNotes）这一段管线。上游 DmP 的谱带分析与透明 PNG 生成、以及最终 ffmpeg 合成，**不在本仓库内**。用本仓库的 agent 能交付三维母版视频，无法独立复现「三维舞台 + 谱带 + 音频」的完整成片。
+
+| 能力 | 状态 | 依据 |
+|---|---|---|
+| 用仓库自带样例渲染三维母版 | 已具备 | `src/score-data.json`、`public/score/score.svg` 等中间产物随仓库提供 |
+| 换一首曲子，生成三维母版 | 可行，需重跑本文第 4.2 节 + 第五节 | 输入：MXL、MIDI、录音、标题；时长由录音决定（见 4.2.1） |
+| 换一首曲子，生成完整成片 | **不具备** | `analyze.py`、`build_score.py`、`ribbon.html`、`render_frames.py`、合成脚本均不在本仓库 |
+
+**给 agent 的硬约束：**
+
+1. 不要在本仓库里搜索 DmP 的脚本（`analyze.py`、`align\*.py`、`build_score.py`、`render_frames.py`、`credits_data.js`）——它们不存在。第 4.1、4.3 后半、4.4 三节是**存档**，只用来理解成片的构成，**不可执行**。
+2. 交付物是 `out.mp4`（三维母版，`--muted`，无音轨）。若用户要带音频，只能由用户自己拿母版与录音另行合成。
+3. 换曲的正规入口是第 4.2 节 + 第五节，**不要**从第一节或第二节里找脚本路径。
 
 ## 一、环境
 
@@ -20,25 +36,39 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 
 ## 二、项目结构
 
-```
-DmP\                                  上层：同步谱带
-  <曲>.musicxml  audio\  manifest.json
-  out\<谱名>_structure.json            analyze.py 体检（小节/速度/play_order）
-  align\m1_measures.json               逐小节 DTW → 三级对齐
-  demo\build_score.py                  排单行 SVG + timemap → demo/build/data.js
-  demo\ribbon.html                     透明谱带页（24% 高 / 羽化 / 古铜播放线）
-  demo\render_frames.py                CDP 逐帧截图（DMP_FPS / DMP_ALPHA 开关）
-  demo\frames_ribbon*\                 透明 PNG 序列
+**A. 仓库自带、clone/ZIP 后立刻存在**（换曲时只需要在这里找脚本）：
 
-DancingNotes\                         下层：三维舞台
-  src\MusicScoreVisualizer.tsx         场景/材质/Performer/Trail/星芒/后期
-  src\performance.ts                   起落、轨迹、ring（已索引化）
-  src\voiceColors.ts                   唯一声部色源
-  src\settings.json                    fps / introFrames / exposure / cameraDistance
-  scripts\read-music.py engrave.mjs note-geometry.mjs
-  scripts\_build_line.py               本项目自建的映射脚本（不在上游仓库里，见第五节）
-  public\score\score.svg  piano.wav
 ```
+pipeline\DancingNotes\
+  src\MusicScoreVisualizer.tsx        场景/材质/Performer/Trail/星芒/后期
+  src\performance.ts                  起落、轨迹、ring（无状态纯函数）
+  src\compositions.tsx                帧数 = ceil(musicDuration×fps) + INTRO_FRAMES（自动跟随数据）
+  src\config.ts settings.json         fps / introFrames / scoreScale / 全部视觉参数
+  src\voiceColors.ts                  唯一声部色源
+  src\score-data.json                 样例正式数据（1,181 事件 + camera 关键帧）
+  scripts\read-music.py               MXL + MIDI → analysis（写 @id，见 4.2）
+  scripts\engrave.mjs                 Verovio（npm 包）排单行谱 → page-N.svg
+  scripts\note-geometry.mjs           SVG 符头坐标 → geometry json（要 Chrome）
+  scripts\_build_voicealign.py        定稿对齐：逐声部加权 DP → 候选 score-data
+  scripts\regression.test.mjs         运动核心回归测试（npm test）
+  scripts\legacy\                     已归档实验脚本，**不是入口**
+  public\score\score.svg              样例谱面纹理（单页单行）
+```
+
+**B. 换曲过程中才会生成的文件**（一开始**不存在**，不要因为它们缺失就判断仓库不完整）：
+
+```
+  output\analysis\music-analysis.json  第 1 步产物
+  output\analysis\identified.musicxml  第 1 步产物（带 @id）
+  output\engraved_line\page-1.svg      第 2 步产物
+  output\geometry_line.json            第 3 步产物
+  src\score-data.voicealign.json       第 4 步产物（候选，需人工核对）
+  public\score\piano.wav               录音转码产物，见 4.2.1
+```
+
+`examples\praeludium\` 里的 `Praeludium.musicxml / .mid / .mp3` 是**样例素材**，属于 A 类，随仓库提供。
+
+上游 DmP（`analyze.py`、`build_score.py`、`ribbon.html`、`render_frames.py`、合成脚本）**不在本仓库**，第 4.1 / 4.4 节仅为存档说明。
 
 ## 三、定稿参数
 
@@ -81,7 +111,9 @@ DancingNotes\                         下层：三维舞台
 
 ## 四、完整流程
 
-### 4.1 DmP 上游（谱面 → 对齐 → 单行谱 + 时间表）
+### 4.1 DmP 上游（**存档，不可执行**：这些脚本不在本仓库）
+
+以下命令只用于说明成片是怎么来的。仓库里没有 `analyze.py` / `align\` / `build_score.py`，在本仓库执行必然失败——需要的话只能去 DmP 原项目获取。
 
 ```powershell
 $py = "<你的 venv>\Scripts\python.exe"   # 换成自己建的那个 venv
@@ -98,27 +130,75 @@ $env:TIMEMAP="off"   # 跳过按旧小节表算的 ssv 指纹检查
 
 `build_score.py` 必须加 `"svgViewBox": True`（Verovio 6.4.1 默认不给外层 viewBox，否则播放页坐标全错）。
 
-### 4.2 DancingNotes 素材
+### 4.2 DancingNotes 素材（**换曲的正规入口**）
+
+在 `pipeline\DancingNotes\` 下按顺序执行。每一步的产物是下一步的输入，跳步必失败。
 
 ```powershell
-cd ..\DancingNotes
-# read-music.py 只吃 MXL（zip + META-INF/container.xml）；普通 .musicxml 先打包
+# 0. 前置：Node 22；npm install 已跑过；Chrome 会在第 3 步首次自动下载（约 150 MB）
+#    read-music.py 需要 Python + music21；engrave.mjs 用 npm 的 verovio 6.3.0，不需要 Python verovio
+cd pipeline\DancingNotes
+
+# 1. 解析谱面与演奏 —— 只吃 MXL（zip + META-INF/container.xml），普通 .musicxml 先打成 .mxl
+#    产物：output\analysis\identified.musicxml（给每个音符写入 @id="m<小节>n<序号>"）
+#          output\analysis\music-analysis.json（score.notes / midi.events）
 python scripts\read-music.py <曲>.mxl <曲>.mid output\analysis
+
+# 2. 排单行谱 —— 脚本内已固定 scale:40 pageWidth:30000 pageHeight:900 breaks:'none' svgViewBox:true
+#    产物：output\engraved_line\page-1.svg（单行谱应为 1 页；出现 page-2 说明触发了换行，见第八节）
 node scripts\engrave.mjs output\analysis\identified.musicxml output\engraved_line
+
+# 3. 量符头坐标 —— 内部用 @remotion/renderer 的 openBrowser('chrome')，此处就会下载 Chrome
+#    产物：output\geometry_line.json（{width, height, notes:{ "m1n0": {x,y}, ... }}）
 node scripts\note-geometry.mjs output\engraved_line\page-1.svg output\geometry_line.json
-python scripts\_build_line.py
+
+# 4. 音符→演奏对齐（详见第五节）
+#    产物：src\score-data.voicealign.json —— **候选文件，不覆盖 score-data.json**
+python scripts\_build_voicealign.py
+
+# 5. 谱面纹理换成本曲
 Copy-Item output\engraved_line\page-1.svg public\score\score.svg
+
+# 6. 人工核对候选后，才替换正式数据（第 4 步会打印覆盖率/残差/列倒退）
+Copy-Item src\score-data.voicealign.json src\score-data.json
+
+# 7. 渲染三维母版
+npx.cmd remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle --bundle-cache=false
 ```
 
-`engrave.mjs` 的 options 必须改成单行：`pageWidth:30000, pageHeight:900, breaks:'none'`。
+**三条硬前提**（`read-music.py` 会直接 assert 失败）：
 
-### 4.3 渲染
+- 只支持**单钢琴声部**（`len(part)==1`）；多声部谱面需要先拆分。
+- 单行谱、单页 SVG；`system` 固定为 0。
+- 谱面纹理宽高来自 `geometry_line.json`，会被 `_build_voicealign.py` 写进数据，不需要手改。
+
+### 4.2.1 录音与时长（两条容易漏的口径）
+
+**录音 → `public\score\piano.wav`。** `02_install.bat` 只对**样例**自动化，它把源文件硬编码成 `..\..\examples\praeludium\Praeludium.mp3`。换曲没有脚本会自动换上你的录音，必须手工转：
+
+```powershell
+ffmpeg -v error -y -i <新录音>.mp3 -ar 48000 -ac 2 -c:a pcm_s16le public\score\piano.wav
+```
+
+格式照抄：48 kHz / 立体声 / pcm_s16le。放置路径也固定——`_build_voicealign.py` 里写死了 `audioPath: "score/piano.wav"`（相对 `public\`），改路径就改那处常量，`settings.json` 里没有这个项。
+
+**`musicDuration` 不从任何数据里读。** 它既不由 `music-analysis.json` 推出，也不由 ffprobe 读出，就是脚本里写死的 `120.45`，必须人工填成新录音的时长（秒，两位小数）。
+
+**为什么音频不参与渲染、却仍必须对齐：** 母版用 `--muted`，音轨不进入渲染；但 `musicDuration` 决定 `durationInFrames = ceil(musicDuration×fps) + INTRO_FRAMES`（`src\compositions.tsx:9`）。填错一小时，母版长度就和录音对不上，别人拿母版合成时会整体错位。
+
+验证：`ffprobe` 母版时长应与录音之差不超过 1 帧（1/60 s）。
+
+### 4.3 渲染（第一段可执行；第二段是 DmP 谱带，**存档，不可执行**）
 
 ```powershell
 $env:TEMP="$PWD\output\tmp"; $env:TMP=$env:TEMP
 npx.cmd remotion render src/index.ts MusicScoreVisualizer output\silent_full.mp4 `
   --muted --concurrency=2 --codec=h264 --crf=17 --gl=angle --bundle-cache=false
 ```
+
+上面这条是本仓库可执行的渲染命令，产物 `output\silent_full.mp4` 就是三维母版。
+
+**以下为 DmP 谱带逐帧截图，存档，不可执行**（`render_frames.py`、`ribbon.html` 不在本仓库）：
 
 ```powershell
 cd ..\DmP
@@ -129,7 +209,9 @@ $env:DMP_FPS="60"; $env:DMP_ALPHA="1"; $env:TEMP="$PWD\out\tmp_fresh"; $env:TMP=
 
 注意：`render_frames.py --page` 会读 `demo\credits_data.js`，不存在会崩——先放一个 `window.CREDITS = {refs:[]};`。
 
-### 4.4 合成
+### 4.4 合成（**存档，不可执行**：谱带 PNG 与合成链路不在本仓库）
+
+本仓库交付到 `silent_full.mp4` 为止。若用户已有 DmP 产出的透明帧序列，可用下面的命令自行合成（`$N` 为 DancingNotes 目录）：
 
 ```powershell
 ffmpeg -y -i $N\output\silent_full.mp4 -framerate 60 -start_number 0 `
@@ -140,9 +222,35 @@ ffmpeg -y -i $N\output\silent_full.mp4 -framerate 60 -start_number 0 `
 
 （`-start_number 0` 与 `frames_ribbon_full\00000.png` 对应；写成 1 会整体错一帧。）
 
-## 五、音符 → 演奏时间的对齐（`_build_line.py`，本项目自建，**已定稿为逐声部版本**）
+## 五、音符 → 演奏时间的对齐（`scripts\_build_voicealign.py`，定稿）
 
 **这是全片最容易出错的一步。** 做错的表现不是数值难看，是球在谱面上"往回飞"。
+
+```powershell
+python scripts\_build_voicealign.py      # 无命令行参数，全部路径相对 pipeline\DancingNotes\
+```
+
+### 5.0 真实接口（照抄，不要猜）
+
+| 项 | 值 |
+|---|---|
+| 入口 | `scripts\_build_voicealign.py` |
+| 参数 | **无**。`ROOT = Path(__file__).resolve().parents[1]`，即 `pipeline\DancingNotes\` |
+| 输入 1 | `output\analysis\music-analysis.json`（第 4.2 节第 1 步产物） |
+| 输入 2 | `output\geometry_line.json`（第 4.2 节第 3 步产物） |
+| 输入 3 | `src\score-data.json`（**仅用于末尾打印新旧差异**，新曲目下这段对比无意义） |
+| 输出 | `src\score-data.voicealign.json`（候选，**不覆盖** `score-data.json`） |
+| 副作用 | 无。不改输入、不改运动参数 |
+
+输出字段：`title / subtitle / composer / svgPath / audioPath / width / height / musicDuration / events / activations / camera`，`events` 每项含 `time, x, y, staff, voice, pitch, velocity, duration, scoreId, kind, system, eventId`。
+
+**换曲必须手改的三处硬编码**（在同一文件内，第 4 步之前改）：
+
+1. `musicDuration` 的 `120.45` —— 改成新曲实际时长（音频时长，秒）。
+2. 相机关键帧循环 `while t<=120.45+1e-9:` —— 上界要跟着新时长走，**但它不是同一个语义**：覆盖时长 ≠ 镜头合适。新曲目没有"上一版 camera"可沿用，生成后必须单独审一遍镜头运动（见 5.4）。
+3. `title` / `composer` 字符串 —— 现在是样例曲的标题与署名，换成新曲的元数据。
+
+另有一处 `"system":0` 是单行谱的结构假设，不要"顺手改成 1"——数据层没有分系统的能力（见第八节）。
 
 ### 5.1 定稿算法：逐声部加权 DP
 
@@ -181,11 +289,13 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 
 ### 5.4 相机
 
-**必须沿用上一版 camera 数组，不要用新数据重算。** 事件分布改变会让相机 x 最大偏 30.6 单位、y 偏 7.2，把数据修复和镜头变化混在一起。
+**做样例数据修复时**：必须沿用上一版 camera 数组，不要用新数据重算。事件分布改变会让相机 x 最大偏 30.6 单位、y 偏 7.2，把数据修复和镜头变化混在一起。
+
+**换新曲时**：没有旧 camera 可沿用，`_build_voicealign.py` 会按 0.5s 间隔、以 ±1s 内事件 x 的中位数生成一条。这条只是"跟着音符走"的基线，不保证构图；生成后先在 Remotion Studio 里过一遍全片，确认镜头没有长时间停在一角或频繁横向抽动，再决定是否调参数。
 
 ### 5.5 输出
 
-`events/activations`（`system: 0`）、`musicDuration`、camera 关键帧（0.5s 间隔）。
+`events/activations`（`system: 0`）、`musicDuration`、camera 关键帧（0.5s 间隔），写入 `src\score-data.voicealign.json`。**渲染前必须手动复制到 `src\score-data.json`，否则渲染的还是旧曲数据。**
 
 ## 六、踩过的坑
 
@@ -205,7 +315,7 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 14. **锚点被字典覆盖** → `{(m,b): time}` 只留最后一个，同拍和弦的声音会丢；必须收齐取中位数。
 15. **兜底匹配不限顺序** → 近同时的音（2–20ms）会各自抢"最近的同音高事件"，把 DP 建好的顺序搅乱；55 处倒退全部来自这一步。
 16. **以为改弧高形状能换弹跳感** → 抛物线↔四次曲线峰值相同，只差起落 1–2 帧，实测逐帧差异 <0.7/255，肉眼无法分辨。要"跳得明显"只能改**跳高**，不能只改形状。
-17. **相机跟着数据变** → 换数据后必须显式沿用旧 camera，否则整体构图偏移，A/B 全部失真。
+17. **相机跟着数据变** → 换数据后必须显式沿用旧 camera，否则整体构图偏移，A/B 全部失真。（**仅样例数据修复场景**；换新曲没有旧 camera 可沿用，见 5.4）
 
 ## 七、验证方法
 

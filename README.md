@@ -1,5 +1,7 @@
 # DancingNotes · 3D Music Score Stage Engine
 
+![tests](https://github.com/togawasakiko168-anon/music-visual-pipeline/actions/workflows/ci.yml/badge.svg)
+
 **三维音乐谱面舞台引擎**，基于 Remotion + Three.js，附带一首完整样例曲。
 
 DancingNotes 将 **MusicXML 乐谱、MIDI 演奏与录音**转化为一座倾斜的三维谱面舞台：发光音符球沿真实符头位置跳跃，身后拖出连续的丝带尾迹。样例输出为 1920×1080 / 60fps。
@@ -189,9 +191,9 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 
 ## 二进制与仓库体积规则
 
-为避免文件是否入库变成临时决定，仓库采用统一的 **1.5 MB** 文件管理阈值。
+为避免文件是否入库变成临时决定，仓库采用统一的 **1.5 MB** 文件管理阈值。本节体积均为 **git 中实际存储的字节数**（文本文件按 LF 归一化后，与 clone 下来的大小一致）。
 
-- **≤ 1.5 MB：复现必需文件入库。** 例如 `public/score/score.svg`（1,054,421 B）、`src/score-data.json`（599 KB）、对齐中间产物（898,442 B / 110,606 B），以及 `examples/` 中的谱面与 MIDI。
+- **≤ 1.5 MB：复现必需文件入库。** 例如 `public/score/score.svg`（1,054,421 B）、`src/score-data.json`（565,274 B）、对齐中间产物（860,662 B / 110,606 B），以及 `examples/` 中的谱面与 MIDI。
 - **> 1.5 MB：不入库。** 根据用途通过 Release 分发，或由脚本生成。
 
 三个特殊文件的处理方式：

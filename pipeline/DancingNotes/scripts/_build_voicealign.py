@@ -95,15 +95,20 @@ for k,(vkey,sn,ev,r) in enumerate(final):
 cy=statistics.median([e["y"] for e in events])
 
 # 相机尾部策略（换曲时按需要拨）：
-#   True  = 窗口内没有事件时保持上一个机位。曲终镜头停在最后一小节，不再乱动。
-#   False = 旧行为：回落到 events[0].x。曲终会把镜头一把甩回第一小节。
-# 注意：保持机位后，画面会一直盯着单行谱的末端；若未开 paperTail（场景里的纸尾），
-# 末端之外会是空场。两者要一起用，见 SKILL.md 5.4。
+#   True  = 采样窗口内没有事件时保持上一个机位，曲终镜头停在最后一小节。
+#   False = 旧行为：回落到 events[0].x，曲终会把镜头一把甩回第一小节。
+# 影响范围不止曲终：只要某个 0.5s 窗口里没有事件，True 就沿用上一机位。
+# 这个分支只改 x 的取值，不改 y、不改进出事件集，所以曲中空窗是否会变化，要看数据里
+# 到底有没有空窗（用 _va_diff 之类的数组对比确认，不要凭注释推断）。
 CAMERA_TAIL_HOLD = True
+
+# 换曲只改这一处：相机关键帧生成到哪、结构检查判什么为超时长、写进 JSON 的 musicDuration，
+# 三处共用同一个值，不要另设第二份。
+MUSIC_DURATION = 120.45
 
 cam=[]; t=0.0
 lastx=(events[0]["x"] if events else W_/2)
-while t<=120.45+1e-9:
+while t<=MUSIC_DURATION+1e-9:
     w2=[e for e in events if t-1.0<=e["time"]<=t+1.0]
     if w2:
         lastx=statistics.median([e["x"] for e in w2])
@@ -111,7 +116,7 @@ while t<=120.45+1e-9:
     cam.append({"time":round(t,2),"x":round(x,2),"y":round(cy,2)}); t+=0.5
 data={"title":"Praeludium in D minore——Flos inter paginas positus","subtitle":"","composer":"saten ruiok",
       "svgPath":"score/score.svg","audioPath":"score/piano.wav",
-      "width":W_,"height":H_,"musicDuration":120.45,
+      "width":W_,"height":H_,"musicDuration":MUSIC_DURATION,
       "events":events,"activations":events,"camera":cam}
 outp=ROOT/"src/score-data.voicealign.json"
 outp.write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")
@@ -142,7 +147,7 @@ if chg: print(f"  共有 scoreId 时间变动: P50={q(chg,.5):.3f}s  P90={q(chg,
 print("\n结构检查:")
 times=[e["time"] for e in events]
 print("  时间非递减:", all(times[i]<=times[i+1] for i in range(len(times)-1)))
-print("  负时间:", sum(1 for t in times if t<0), " 超时长:", sum(1 for t in times if t>120.45))
+print("  负时间:", sum(1 for t in times if t<0), " 超时长:", sum(1 for t in times if t>MUSIC_DURATION))
 need={"time","x","y","staff","voice","pitch","velocity","duration","scoreId","kind","system","eventId"}
 print("  字段完整:", all(need<=set(e) for e in events))
 print("  scoreId 唯一:", len(new_ids)==len(events))

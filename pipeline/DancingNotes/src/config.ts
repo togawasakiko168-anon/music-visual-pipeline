@@ -4,3 +4,4 @@ export const INTRO_FRAMES = settings.introFrames;
 export const SCORE_SCALE = settings.scoreScale;
 export const STYLE = settings.style;
 export const NOTE_RING = settings.style.noteRing;
+export const PERFORMER = settings.style.performer;

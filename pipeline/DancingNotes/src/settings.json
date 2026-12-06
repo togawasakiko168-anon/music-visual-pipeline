@@ -13,6 +13,26 @@
       "flashDecay": 0.05,
       "expandDecay": 0.045,
       "outerOpacity": 0.42
+    },
+    "performer": {
+      "brightness": {
+        "landed": 1.28,
+        "flight": 1.02,
+        "flightLight": 0.4
+      },
+      "size": {
+        "base": 0.94,
+        "velocityGain": 0.12
+      },
+      "light": {
+        "distance": 8.6,
+        "decay": 2
+      },
+      "pool": {
+        "width": 9,
+        "depth": 7.5,
+        "opacity": 0.16
+      }
     }
   }
 }

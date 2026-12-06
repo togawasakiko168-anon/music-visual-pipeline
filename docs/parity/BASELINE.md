@@ -37,6 +37,7 @@
 | 批次 | 子系统 | 结果 |
 |---|---|---|
 | 2B-1 | `noteRing`（lifetime/expand/flashDecay/expandDecay/outerOpacity） | 6/6 帧 MD5 相同 |
+| 2B-2 | `performer`（brightness / size / light / pool） | 6/6 帧 MD5 相同 |
 
 ## 重新生成基准（仅在基准本身失效时）
 

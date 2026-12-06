@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -365,11 +365,11 @@ const Performer: React.FC<{
   const core = color
     .clone()
     .lerp(new THREE.Color('white'), 0.10)
-    .multiplyScalar(motion.landed ? 1.28 : 1.02);
-  const power = motion.landed ? 1 : 0.4;
+    .multiplyScalar(motion.landed ? PERFORMER.brightness.landed : PERFORMER.brightness.flight);
+  const power = motion.landed ? 1 : PERFORMER.brightness.flightLight;
   // Gentle size response to velocity: ~10-15% spread, brightness carries the dynamics.
   const vel = Math.min(1, (motion.to?.velocity ?? 80) / 127);
-  const vscale = 0.94 + 0.12 * vel;
+  const vscale = PERFORMER.size.base + PERFORMER.size.velocityGain * vel;
   // Accent sparkle: only strong, sustained notes - deterministic, no randomness.
   const landedNote = motion.departing ? motion.from : motion.to;
   const accent = motion.landed && landedNote && landedNote.velocity >= 72 && landedNote.duration >= 0.26;
@@ -422,19 +422,19 @@ const Performer: React.FC<{
         position={[motion.position[0], 1.25, motion.position[2]]}
         color={color}
         intensity={1.25 * power}
-        distance={8.6}
-        decay={2}
+        distance={PERFORMER.light.distance}
+        decay={PERFORMER.light.decay}
       />
       <mesh
         position={[motion.position[0], 0.012, motion.position[2]]}
         rotation={[-Math.PI / 2, 0, 0]}
       >
-        <planeGeometry args={[9, 7.5]} />
+        <planeGeometry args={[PERFORMER.pool.width, PERFORMER.pool.depth]} />
         <meshBasicMaterial
           map={glow}
           color={color}
           transparent
-          opacity={0.16 * power}
+          opacity={PERFORMER.pool.opacity * power}
           blending={THREE.AdditiveBlending}
           depthWrite={false}
           toneMapped={false}

@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -457,15 +457,15 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
     composer.addPass(new RenderPass(scene, camera));
     const dof = new BokehPass(scene, camera, {
       focus: 17,
-      aperture: 0.0008,
-      maxblur: 0.004,
+      aperture: POST.dof.aperture,
+      maxblur: POST.dof.maxblur,
     });
     composer.addPass(dof);
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(size.width, size.height),
-      0.65,
-      0.6,
-      0.8,
+      POST.bloom.strength,
+      POST.bloom.radius,
+      POST.bloom.threshold,
     );
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
@@ -493,11 +493,11 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
     (pipeline.dof.uniforms as Record<string, THREE.IUniform>).focus.value =
       -focusPoint.z;
     pipeline.bloom.strength =
-      0.57 +
-      0.1 *
+      POST.accent.base +
+      POST.accent.boost *
         Math.max(
           ...data.events.map((n) =>
-            t >= n.time ? Math.exp(-(t - n.time) / 0.12) : 0,
+            t >= n.time ? Math.exp(-(t - n.time) / POST.accent.decay) : 0,
           ),
         );
   }, [t, camera, pipeline]);

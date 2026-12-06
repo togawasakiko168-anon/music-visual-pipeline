@@ -60,6 +60,22 @@
       },
       "tilt": 0.055,
       "push": 0.018
+    },
+    "postprocessing": {
+      "bloom": {
+        "strength": 0.65,
+        "radius": 0.6,
+        "threshold": 0.8
+      },
+      "accent": {
+        "base": 0.57,
+        "boost": 0.1,
+        "decay": 0.12
+      },
+      "dof": {
+        "aperture": 0.0008,
+        "maxblur": 0.004
+      }
     }
   }
 }

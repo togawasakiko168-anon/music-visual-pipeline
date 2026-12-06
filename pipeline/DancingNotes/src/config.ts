@@ -7,3 +7,4 @@ export const NOTE_RING = settings.style.noteRing;
 export const PERFORMER = settings.style.performer;
 export const TRAIL = settings.style.trail;
 export const CAMERA = settings.style.camera;
+export const POST = settings.style.postprocessing;

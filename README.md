@@ -2,7 +2,7 @@
 
 ![tests](https://github.com/togawasakiko168-anon/music-visual-pipeline/actions/workflows/ci.yml/badge.svg)
 
-**三维音乐谱面舞台引擎**，基于 Remotion + Three.js，附带一首完整样例曲。
+**三维音乐谱面舞台引擎**，基于 Remotion + Three.js，附带一首完整样例曲（可复现为三维母版）。
 
 DancingNotes 将 **MusicXML 乐谱、MIDI 演奏与录音**转化为一座倾斜的三维谱面舞台：发光音符球沿真实符头位置跳跃，身后拖出连续的丝带尾迹。样例输出为 1920×1080 / 60fps。
 
@@ -156,7 +156,7 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 | 尾迹折断      | 使用分段 Tube 拼接                             | 改为单条三角带，并继承侧向量符号                                  |
 | 修改源码后效果不变 | `npx remotion render` 复用了 Webpack 缓存          | 使用 `npx remotion render ... --bundle-cache=false` |
 
-完整问题清单共 12 条，见技能文档。
+完整问题清单共 17 条，见技能文档。
 
 ## 示例素材
 
@@ -205,6 +205,7 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 ## 许可
 
 - 代码与文档：MIT，见 `LICENSE`。
+- **MIT 只覆盖本仓库自有代码。** 渲染链路依赖 Remotion（`remotion` / `@remotion/three` / `@remotion/cli`），其许可为 Remotion License：个人与 ≤3 人团队可免费使用（含商用），更大组织需 Company License；排谱用的 Verovio 为 LGPL-3.0。完整清单见 `NOTICE.md`。
 - 示例音乐（`examples/praeludium/`）：CC BY 4.0，见 `examples/README.md`。
 - 上游依赖的完整许可原文：`licenses/`；归属说明见 `NOTICE.md`。
 

@@ -25,7 +25,9 @@
 
 ## 本项目新增
 
-`voiceColors.ts`、`Trail`（单条三角带）、`StarFlare`（mesh + 贴图绘制）、`ribbon.html`、`_build_line.py`、合成脚本，以及全部文档。
+`voiceColors.ts`、`Trail`（单条三角带）、贴谱面的星芒（`mesh + plane` + `getStarTexture`）、`performance.ts`（运动状态机、`isFrozenWindow`、`jumpInside`）、`_build_voicealign.py`（逐声部加权 DP，定稿）、`scripts/regression.test.mjs`，以及全部文档。
+
+`ribbon.html`（单行谱带页）与成片合成脚本属于上游 DmP，**未包含在本仓库**。
 
 ## 示例素材
 

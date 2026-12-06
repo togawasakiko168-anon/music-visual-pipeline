@@ -10,3 +10,4 @@ export const CAMERA = settings.style.camera;
 export const POST = settings.style.postprocessing;
 export const LIGHTING = settings.style.lighting;
 export const SCENE = settings.style.scene;
+export const ACCENT = settings.style.accent;

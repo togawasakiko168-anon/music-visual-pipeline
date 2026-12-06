@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE, ACCENT} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -372,11 +372,11 @@ const Performer: React.FC<{
   const vscale = PERFORMER.size.base + PERFORMER.size.velocityGain * vel;
   // Accent sparkle: only strong, sustained notes - deterministic, no randomness.
   const landedNote = motion.departing ? motion.from : motion.to;
-  const accent = motion.landed && landedNote && landedNote.velocity >= 72 && landedNote.duration >= 0.26;
+  const accent = motion.landed && landedNote && landedNote.velocity >= ACCENT.velocityMin && landedNote.duration >= ACCENT.durationMin;
   // Deterministic cap: only every third qualifying scoreId gets a star.
   const starGate = accent;
   const accentAge = starGate ? t - landedNote.time : 99;
-  const sparkle = starGate ? Math.max(0, 1 - accentAge / 0.95) ** 0.85 : 0;
+  const sparkle = starGate ? Math.max(0, 1 - accentAge / ACCENT.life) ** ACCENT.decayExp : 0;
   return (
     <group>
       {/* An actual opaque, high-luminance sphere remains legible with Bloom disabled. */}
@@ -409,7 +409,7 @@ const Performer: React.FC<{
               map={getStarTexture()}
               color={color.clone().multiplyScalar(1.15)}
               transparent
-              opacity={0.72 * sparkle * motion.opacity}
+              opacity={ACCENT.opacity * sparkle * motion.opacity}
               depthWrite={false}
               toneMapped={false}
               blending={THREE.AdditiveBlending}

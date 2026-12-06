@@ -103,6 +103,13 @@
         "mid": 76,
         "edge": 110
       }
+    },
+    "accent": {
+      "velocityMin": 72,
+      "durationMin": 0.26,
+      "life": 0.95,
+      "decayExp": 0.85,
+      "opacity": 0.72
     }
   }
 }

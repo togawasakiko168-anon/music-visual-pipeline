@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  motion-regression:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: pipeline/DancingNotes
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 只装依赖、只跑纯数学回归测试，不渲染 —— 渲染需要 GPU/Chrome，分钟级成本不进 CI。
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Motion regression tests
+        run: npm test

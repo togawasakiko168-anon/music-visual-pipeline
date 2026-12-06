@@ -3,6 +3,8 @@
 把 **MusicXML 乐谱 + MIDI 演奏 + 录音** 做成一部「二维同步谱带 + 三维音符舞台」的音乐可视化短片。
 两条渲染管线各自成熟，最后按统一时间轴合成，音频只加一次。
 
+![三维音符舞台](docs/demo.gif)
+
 ![cover](docs/cover.jpg)
 
 > 仓库内代码与文档为 MIT；`examples/praeludium/` 的谱面、MIDI、录音为作者本人作品，以 **CC BY 4.0** 分发。
@@ -60,8 +62,8 @@ skills/dancing-notes-gpu/SKILL.md 和 pipeline/docs/实验记录-数据对齐修
 
 ## 视频
 
-> 成片 88.8 MB，不进 git 历史（二进制膨胀无法回头）。
-> 下载成片：**[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**（1080p60 / 120.45 s / 88.8 MB，最终版）
+> 成片 88.8 MiB（93.2 MB），不进 git 历史（二进制膨胀无法回头）。
+> 下载成片：**[Release v1.1.0](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**（1080p60 / 120.45 s / 88.8 MiB，最终版）
 >
 > 在线观看：**[B 站 · 【3D滚动乐谱可视化】当你从小学钢琴，但没学过作曲 be like:](https://www.bilibili.com/video/BV1ytkxzMEZS)**
 >
@@ -151,7 +153,7 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 |---|---|
 | 3D 渲染 | 7,232 帧 / **5.2 分钟**（Remotion `--gl=angle`，concurrency 2） |
 | 谱带合成 | 7,227 张透明 PNG + 单路音频，**42 秒** |
-| 成片 | 1920×1080 / 60fps / 120.45 s / 94.7 MB |
+| 成片 | 1920×1080 / 60fps / 120.45 s / 88.8 MiB（93,159,985 字节） |
 | 音画同步 | 音频延迟 **+82.99 ms**，等于 PNG 延后的 5 帧（83.33 ms），实测互相关 0.9997 |
 | 尾迹断点 | 区间事件边界检测；全片 1,850,368 个采样对，漏判 0 |
 

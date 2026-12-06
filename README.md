@@ -1,7 +1,8 @@
-# Music Score Visualizer · Double Pipeline
+# DancingNotes · 3D Music Score Stage Engine
 
-把 **MusicXML 乐谱 + MIDI 演奏 + 录音** 做成一部「二维同步谱带 + 三维音符舞台」的音乐可视化短片。
-两条渲染管线各自成熟，最后按统一时间轴合成，音频只加一次。
+**三维音乐谱面舞台引擎**，基于 Remotion + Three.js，附带一首完整样例曲。
+
+把 **MusicXML 乐谱 + MIDI 演奏 + 录音** 渲染成一块倾斜的三维谱面舞台：按声部着色的发光球沿真实符头跳跃，身后拖连续丝带尾迹；1920×1080 / 60fps。
 
 ![三维音符舞台](docs/demo.gif)
 
@@ -11,9 +12,11 @@
 
 ## 效果
 
-- 上层：横向滚动的透明五线谱带，固定播放线，正在发声的音符暖金发光
-- 下层：倾斜的三维谱面舞台，按声部着色的发光球沿真实符头跳跃，带连续丝带尾迹
+- 倾斜的三维谱面舞台：按声部着色的发光球沿真实符头跳跃，带连续丝带尾迹与落点涟漪
+- 声部配色：金色（高音区）/ 蓝色（低音区）共四档
 - 输出：1920×1080 / 60fps / H.264 + AAC，120.45 s
+
+> 上方那层「横向同步谱带 + 播放线」出自同一项目的上游分析管线（DmP），**不在本仓库**。仓库交付的是下方三维舞台这一层，可独立渲染。
 
 ## 怎么用（三条路，按你的身份选一条）
 
@@ -28,13 +31,13 @@
 3. 进入 `pipeline/DancingNotes/`，按顺序双击：
    - `01_check_env.bat` — 检查环境缺什么
    - `02_install.bat` — 安装依赖（首次约 300 MB，含 Chrome Headless Shell）
-   - `03_render.bat` — 渲染 `out.mp4`（约 5 分钟）
+   - `03_render.bat` — 渲染 `out.mp4`（作者机器约 5 分钟，含建包时间）
 4. 完成后该目录出现 `out.mp4`。
 
 > 等价命令行：`npm install` → `npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --gl=angle`
 
-**能跑出什么**：三维音符舞台母版（下方那层）。
-**跑不出什么**：上方谱带那半条管线不在本仓库，因此**合不出带谱带的完整成片**。
+**能跑出什么**：三维音符舞台母版，一条完整的 120.45 s 成片（无谱带层）。
+**跑不出什么**：谱带那半条管线不在本仓库，因此**合不出带谱带的完整成片**。
 
 ### C. 想让 AI 助手照做 —— 把技能文档交给它
 
@@ -69,17 +72,23 @@ skills/dancing-notes-gpu/SKILL.md 和 pipeline/docs/实验记录-数据对齐修
 >
 > ⚠️ **B 站上的是早期原始版本**（旧数据、旧运动参数），与下方 Release 附件不是同一版；以 Release 附件为最终版本。
 >
-> 待填时可用 `examples/praeludium/` 自行渲染出同一条成片。
+> 待填时可用 `examples/praeludium/` 自行渲染出同一条**三维母版**（不含谱带层）。
 
 ## 架构
 
+实线＝本仓库交付、可运行的链路；虚线＝上游输入，**不包含在本仓库**。
+
 ```
-MusicXML ──► DmP (Python + CDP)          ──► 透明 PNG 序列 ┐
-   │          analyze → align → align3                    │
-   │          build_score(单行) → ribbon.html → render     │
-   │                                                      ├─► ffmpeg ─► final.mp4
-MIDI ──────► DancingNotes (Remotion + Three)              │   (PNG 延后 5 帧)
-              读谱 → 制谱 → 坐标 → 三轮映射 → GPU 渲染 ──► silent.mp4 ┘   + 单路音频
+        ┌──────────── 本仓库 ────────────────────────────────────────────────┐
+MusicXML ─► 读谱 (read-music.py) ─► Verovio 排谱 (engrave.mjs)
+   MIDI ─► ─► 符头坐标 (note-geometry.mjs) ─► 音符—演奏对齐 (_build_voicealign.py)
+        │   ─► score-data.json ─► Remotion + Three.js 逐帧渲染 ─► 三维母版 mp4 ──┐
+        └──────────────────────────────────────────────────────────────────────┘
+                                                                                 │
+  ┄┄ 上游（DmP，未包含）：谱带分析 → 逐小节对齐 → 透明 PNG 谱带 + 播放线 ┄┄ ─────┤
+                                                                                 ▼
+                                              完整成片 = 三维母版 + 谱带 PNG，ffmpeg 合成，音频只加一次
+                                              （本仓库只产出等号左边那一项）
 ```
 
 ## 环境
@@ -89,7 +98,7 @@ MIDI ──────► DancingNotes (Remotion + Three)              │   (P
 | Node | 22.x（系统 Node 太老会装不上 Remotion） |
 | Python | 3.10+，建议 venv（verovio / music21 / librosa / numpy / scipy / numba） |
 | ffmpeg | 6+ |
-| 浏览器 | Edge（DmP 截图）、Chrome Headless Shell（Remotion 自动下载） |
+| 浏览器 | Chrome Headless Shell（Remotion 自动下载）。Edge 只用于上游 DmP 的 CDP 截图，**跑本仓库不需要** |
 
 Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从国内装包可用 `--registry=https://registry.npmmirror.com`。
 
@@ -97,10 +106,10 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 
 完整步骤见 [`skills/dancing-notes-gpu/SKILL.md`](skills/dancing-notes-gpu/SKILL.md)，包含：
 
-1. DmP 上游：体检 → 逐小节对齐 → 三级对齐 → 单行排谱
-2. DancingNotes：读谱 → Verovio 制谱 → 符头坐标 → 音符映射（**注意：本仓库只含第 2 步的代码**）
+1. ~~DmP 上游：体检 → 逐小节对齐 → 三级对齐 → 单行排谱~~（**不在本仓库**）
+2. DancingNotes：读谱 → Verovio 制谱 → 符头坐标 → 音符映射（**本仓库只含这一步的代码**）
 3. GPU 渲染（`--gl=angle --bundle-cache=false`）
-4. ffmpeg 合成（PNG 序列延后 `INTRO_FRAMES`）
+4. ffmpeg 合成（上游 PNG 序列延后 `INTRO_FRAMES`；本仓库可单独输出无谱带母版）
 
 ## 几个关键结论（踩坑换来）
 
@@ -137,9 +146,21 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 - **score-sync-guide、score-sync-video**：谱面同步与逐小节对齐的思路、`read-music.py` 的流程，都源自这两位作者。
 - **Verovio / Remotion / Three.js**：排谱、逐帧渲染、三维这三样基础设施，没有它们这个项目根本不会存在。
 
-本项目在此基础上做的是：把运动与时间对齐重写（逐声部加权 DP、区间断点检测）、把两条渲染管线接起来并校音画同步、以及这一首曲子本身。
+本项目在此基础上做的是：把运动与时间对齐重写（逐声部加权 DP、区间断点检测）、把两条渲染管线接起来并校音画同步（完整成片的合成属于项目全貌；本仓库只交付三维舞台这一条）、以及这一首曲子本身。
 
 三个上游的 MIT 许可原文都收在 [`licenses/`](licenses/) 里，逐文件归属见 [`pipeline/DancingNotes/ATTRIBUTION.md`](pipeline/DancingNotes/ATTRIBUTION.md)。
+
+## 二进制与仓库体积规则
+
+一条明确阈值，避免「哪些能进 git」变成临时决定：
+
+- **≤ 1 MB 的复现必需文件入库**：`public/score/score.svg`（1.0 MB）、`src/score-data.json`（599 KB）、对齐中间产物（861 KB / 110 KB）、`examples/` 的谱面与 MIDI。
+- **> 1 MB 的文件不入库**，走 Release 附件，或由脚本生成。
+- 三条例外，都写明理由：
+
+  1. `examples/praeludium/Praeludium.mp3`（4.6 MB）——样例曲录音，缺它无法离线重跑换曲流程；
+  2. `public/score/piano.wav`（23 MB）——**不入库**，由 `02_install.bat` 从上面那个 mp3 现生成（48 kHz / 立体声 / 16 bit）；
+  3. 成片 mp4（88.8 MiB）——**只走 [Release](https://github.com/togawasakiko168-anon/music-visual-pipeline/releases/tag/v1.1.0)**，不进 git 历史。
 
 ## 许可
 
@@ -151,8 +172,8 @@ Windows 注意：用 `npm.cmd`、渲染前把 `TEMP/TMP` 指到项目内、从�
 
 | 项 | 数值 |
 |---|---|
-| 3D 渲染 | 7,232 帧 / **5.2 分钟**（Remotion `--gl=angle`，concurrency 2） |
-| 谱带合成 | 7,227 张透明 PNG + 单路音频，**42 秒** |
+| 3D 渲染 | 7,232 帧 / **5.2 分钟**（作者机器，`--gl=angle`，concurrency 2，**CPU 未记录**；换硬件可能差数倍） |
+| 谱带合成 | 7,227 张透明 PNG + 单路音频，**42 秒**（上游 DmP，**不在本仓库**，仅作完整成片的参考） |
 | 成片 | 1920×1080 / 60fps / 120.45 s / 88.8 MiB（93,159,985 字节） |
 | 音画同步 | 音频延迟 **+82.99 ms**，等于 PNG 延后的 5 帧（83.33 ms），实测互相关 0.9997 |
 | 尾迹断点 | 区间事件边界检测；全片 1,850,368 个采样对，漏判 0 |
@@ -174,8 +195,9 @@ pipeline/DancingNotes/
     read-music.py              MIDI + MusicXML → 分析中间产物
     engrave.mjs                Verovio 排单行谱
     note-geometry.mjs          SVG 音符头坐标 → geometry json
-    _build_line.py             原始对齐（音高 LCS + 兜底）
-    _build_line_weighted.py    加权全局 DP（单序列，实验）
+    legacy/
+      _build_line.py           原始对齐（音高 LCS + 兜底，已归档）
+      _build_line_weighted.py  加权全局 DP（单序列，实验，已归档）
     _build_voicealign.py       **定稿**：逐声部加权 DP + 事件全局唯一 + 冲突残差消解
 pipeline/docs/
   实验记录-数据对齐修复.md        逐声部对齐的根因、方法与结果

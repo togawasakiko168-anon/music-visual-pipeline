@@ -544,8 +544,18 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
           <meshStandardMaterial roughness={1} metalness={0} color={SCORE.paper.material} />
         </mesh>
       )}
+      {/* Ground must cover the score: on a long single-line piece the camera travels
+          hundreds of units (BWV 578 reaches x≈596) while this plane was fixed at
+          1000 wide centred on x=22, so it ended at x=522 and the frame showed void.
+          Only the lateral extent grows, and only when the paper sticks out; depth
+          stays 1000 so the sample's geometry is unchanged. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={SCENE.ground.position as [number, number, number]}>
-        <planeGeometry args={[1000, 1000]} />
+        <planeGeometry
+          args={[
+            Math.max(1000, 2 * (data.width * S - (SCENE.ground.position as [number, number, number])[0] + 58)),
+            1000,
+          ]}
+        />
         <meshStandardMaterial color={SCENE.ground.color} roughness={1} />
       </mesh>
       {voiceGroups.map((g) => (

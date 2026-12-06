@@ -172,6 +172,20 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 - 曲名说明：`Praeludium in D minore` 是巴洛克时期常见的体裁标题，Böhm、Buxtehude（BuxWV 140）、Scheidemann 均有同名作品。**`Flos inter paginas positus` 为本作副标题**；完整标题 `Praeludium in D minore——Flos inter paginas positus` 指向本作原创作品，与上述作品无关。
 - 完整成片请从上文 Release 下载。
 
+### 第二个样例：Fugue in G minor, BWV 578
+
+`examples/bwv578/` 是一首公有领域的古典曲目，用来验证「换一首别人的曲子」这条路径：Bach 原作，**Isidor Philipp（1863–1958）钢琴编配**，谱面取自 MuseScore，MIDI 与录音由作者从该谱面导出（无第三方演奏）。
+
+| 文件 | 体积 | 说明 |
+| --- | --- | --- |
+| `BWV578.mxl` | 29 KB | 68 小节、单 part，可直接喂 `read-music.py` |
+| `BWV578.mid` | 18 KB | 同源导出，1,878 个 note-on，187.693 s |
+| `BWV578.mp3` | 7.54 MB | 同源导出；超 1.5 MB 阈值不入库，从 Release 取 |
+
+- **推荐署名**：`作曲 J.S. Bach，编配 Isidor Philipp（1863–1958）`。
+- 编配的保护期在中国已届满（2008 年底，终生 + 50 年），欧盟到 2029-01-01；录音为合成导出，不含表演者权与录音制作者权。
+- 版权分层、复现命令与实测数据见 [examples/bwv578/README.md](examples/bwv578/README.md)。
+
 ## 致敬上游
 
 这个项目站在别人的肩膀上。把来源说清楚，比含糊过去更重要。
@@ -207,6 +221,7 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 - 代码与文档：MIT，见 `LICENSE`。
 - **MIT 只覆盖本仓库自有代码。** 渲染链路依赖 Remotion（`remotion` / `@remotion/three` / `@remotion/cli`），其许可为 Remotion License：个人与 ≤3 人团队可免费使用（含商用），更大组织需 Company License；排谱用的 Verovio 为 LGPL-3.0。完整清单见 `NOTICE.md`。
 - 示例音乐（`examples/praeludium/`）：CC BY 4.0，见 `examples/README.md`。
+- 示例音乐（`examples/bwv578/`）：原作与编配为公有领域（编配在中国已届满，欧盟 2029），MIDI/录音为本项目作者导出；再分发请保留署名 `作曲 J.S. Bach，编配 Isidor Philipp（1863–1958）`，见 `examples/bwv578/README.md`。
 - 上游依赖的完整许可原文：`licenses/`；归属说明见 `NOTICE.md`。
 
 ## 实测数据

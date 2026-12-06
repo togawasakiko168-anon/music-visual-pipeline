@@ -17,15 +17,15 @@
 
 ```powershell
 # read-music.py 只接受 zip 格式的 MXL，先从 musicxml 打包
-python - <<'PY'
-import zipfile
-with zipfile.ZipFile('Praeludium.mxl','w',zipfile.ZIP_DEFLATED) as z:
-    z.writestr('META-INF/container.xml',
-      '<container><rootfiles><rootfile full-path="score.musicxml"/></rootfiles></container>')
-    z.writestr('score.musicxml', open('Praeludium.musicxml','rb').read())
-PY
+python ..\examples\make_mxl.py Praeludium.musicxml Praeludium.mxl
 
 python scripts\read-music.py Praeludium.mxl Praeludium.mid output\analysis
 ```
 
+（`examples/make_mxl.py` 是通用小工具；此前这里写的是 bash heredoc，在 PowerShell 下不可用。）
+
 注意：后 5 小节是空的，直接整曲对齐会导致时间表末尾非严格递增——按技能文档第六节第 7 条处理（裁到前 30 小节，或人工补递增时刻）。
+
+## 另一个样例
+
+`examples/bwv578/` 是一首公有领域的古典曲目（Bach BWV 578，Isidor Philipp 钢琴编配），用来验证"换一首别人的曲子"的路径，规模与上例不同（68 小节 / 187.69 s）。版权分层、署名与实测数据见 [bwv578/README.md](bwv578/README.md)。

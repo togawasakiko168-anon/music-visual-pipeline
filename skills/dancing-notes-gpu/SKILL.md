@@ -238,6 +238,32 @@ ffmpeg -y -i $N\output\silent_full.mp4 -framerate 60 -start_number 0 `
 
 （`-start_number 0` 与 `frames_ribbon_full\00000.png` 对应；写成 1 会整体错一帧。）
 
+### 4.5 可选谱带扩展（`extensions/score-ribbon/`）
+
+主流程交付的是**三维母版**（`--muted`）。要让成片带上顶部滚动谱带，用仓库内的可选扩展，不要把谱带塞回主链路：
+
+```powershell
+cd extensions/score-ribbon
+$env:DMP_ALPHA = "1"; $env:DMP_FPS = "60"
+python render_frames.py --page ribbon.html --data build/data.js --frames frames
+```
+
+数据契约（`build/data.js` 里的 `window.SCORE`）：
+
+| 字段 | 含义 | 谁用 |
+|---|---|---|
+| `svg` / `timemap` | 单行谱与事件时间 | 谱带渲染 |
+| `clipEnd` | **播放器停止点**，故意少一个小节 | 播放页，不可当渲染终点 |
+| `renderEnd` | **谱面覆盖终点**，由数据端按最后一个小节结束时刻计算 | 谱带渲染 |
+
+三条硬规则：
+
+1. `render_frames.py` 默认只认 `renderEnd`，缺失直接报错；旧数据须显式 `--allow-legacy-clip-end`，且不得写回 `clipEnd`
+2. `renderEnd` 必须覆盖最后一个小节的**完整时值**，不是最后一个音符的起音
+3. 谱带相对母版延后 `clipStart + 5/60` 秒（BWV 578 为 `0.55 + 0.0833 = 0.6333`），音频 `adelay=83`
+
+已知坑：**没有 `viewBox` 的谱面**会让 `SCALE = 200 / VBH` 得到 `Infinity`、宽高变 `NaN`、整张谱面不渲染；`ribbon.html` 已回退到读 `width/height` 属性并加了有限性检查。把 `clipEnd` 当渲染终点用，会丢掉最后两小节（BWV 578 实测差 8 秒）。
+
 ## 五、音符 → 演奏时间的对齐（`scripts\_build_voicealign.py`，定稿）
 
 **这是全片最容易出错的一步。** 做错的表现不是数值难看，是球在谱面上"往回飞"。

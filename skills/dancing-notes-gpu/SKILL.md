@@ -194,13 +194,13 @@ ffmpeg -v error -y -i <新录音>.mp3 -ar 48000 -ac 2 -c:a pcm_s16le public\scor
 
 **验证口径（不要用"和录音只差 1 帧"去量）：** 母版时长 = `durationInFrames / FPS`，其中 `durationInFrames` **包含入场帧**，因此必然比录音长 `INTRO_FRAMES` 帧左右。以样例核对：`120.45×60 = 7227` → `ceil = 7227` → `+5 = 7232` 帧 → `7232/60 = 120.5333 s`，比录音 120.45 s 多 5 帧（≈83 ms），**这是正常的**。
 
-正确判据：
+正确判据（对称处理正负偏差）：
 
 ```
-(durationInFrames − INTRO_FRAMES) / FPS  −  录音时长  ≤ 1 帧（1/60 s）
+abs((durationInFrames − INTRO_FRAMES) / FPS − 录音时长) ≤ 1 / FPS
 ```
 
-即先扣掉 5 帧入场，再和录音比；直接比 `durationInFrames/FPS` 会永远差 5–6 帧，误判成"时长错了"。
+理论上 `ceil` 只产生 `[0, 1/FPS)` 的正误差，但验收时用绝对值更稳：实现变化或测量误差都可能让偏差落到负方向，单向不等式会漏判。先扣掉 5 帧入场再比；直接比 `durationInFrames/FPS` 会永远差 5–6 帧，误判成"时长错了"。
 
 ### 4.3 渲染（第一段可执行；第二段是 DmP 谱带，**存档，不可执行**）
 

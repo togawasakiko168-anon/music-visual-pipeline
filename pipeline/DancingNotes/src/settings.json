@@ -6,6 +6,13 @@
     "cameraDistance": 0.95,
     "ambient": 0.44,
     "directional": 0.55,
-    "exposure": 1.04
+    "exposure": 1.04,
+    "noteRing": {
+      "lifetime": 0.18,
+      "expand": 0.5,
+      "flashDecay": 0.05,
+      "expandDecay": 0.045,
+      "outerOpacity": 0.42
+    }
   }
 }

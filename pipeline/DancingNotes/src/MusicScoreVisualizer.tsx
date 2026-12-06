@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -159,11 +159,11 @@ const glowTexture = () => {
 const NoteRing: React.FC<{note: Activation; t: number}> = ({note, t}) => {
   const age = t - note.time;
   // Transient landing cue only: feels like a ripple, never a persistent outline.
-  if (age < 0 || age > 0.18) return null;
+  if (age < 0 || age > NOTE_RING.lifetime) return null;
   const sustain = note.kind === 'sustain';
-  const flash = Math.exp(-age / 0.05) * (sustain ? 0.4 : 1);
-  const fade = Math.max(0, 1 - age / 0.18) ** 1.6;
-  const expansion = 1 + 0.5 * (1 - Math.exp(-age / 0.045));
+  const flash = Math.exp(-age / NOTE_RING.flashDecay) * (sustain ? 0.4 : 1);
+  const fade = Math.max(0, 1 - age / NOTE_RING.lifetime) ** 1.6;
+  const expansion = 1 + NOTE_RING.expand * (1 - Math.exp(-age / NOTE_RING.expandDecay));
   const color = voiceColor(note.staff, note.voice)
     .clone()
     .multiplyScalar((1.05 + 3.6 * flash) * (note.velocity / 80));
@@ -188,7 +188,7 @@ const NoteRing: React.FC<{note: Activation; t: number}> = ({note, t}) => {
         <meshBasicMaterial
           color={color}
           transparent
-          opacity={flash * 0.42}
+          opacity={flash * NOTE_RING.outerOpacity}
           toneMapped={false}
           depthWrite={false}
         />

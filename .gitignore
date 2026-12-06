@@ -18,3 +18,7 @@ align/cache/
 __pycache__/
 .DS_Store
 Thumbs.db
+# 帧一致性基准图体积大，只入库哈希记录（docs/parity/BASELINE.md）
+docs/parity/**/*.png
+pipeline/DancingNotes/.tmp/
+pipeline/DancingNotes/debug.log

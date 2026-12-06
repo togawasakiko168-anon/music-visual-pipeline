@@ -93,10 +93,21 @@ for k,(vkey,sn,ev,r) in enumerate(final):
                    "duration": round(ev["duration"],4), "scoreId": sn["id"], "kind":"attack", "system":0,
                    "eventId": "e%04d" % k})
 cy=statistics.median([e["y"] for e in events])
+
+# 相机尾部策略（换曲时按需要拨）：
+#   True  = 窗口内没有事件时保持上一个机位。曲终镜头停在最后一小节，不再乱动。
+#   False = 旧行为：回落到 events[0].x。曲终会把镜头一把甩回第一小节。
+# 注意：保持机位后，画面会一直盯着单行谱的末端；若未开 paperTail（场景里的纸尾），
+# 末端之外会是空场。两者要一起用，见 SKILL.md 5.4。
+CAMERA_TAIL_HOLD = True
+
 cam=[]; t=0.0
+lastx=(events[0]["x"] if events else W_/2)
 while t<=120.45+1e-9:
     w2=[e for e in events if t-1.0<=e["time"]<=t+1.0]
-    x=statistics.median([e["x"] for e in w2]) if w2 else (events[0]["x"] if events else W_/2)
+    if w2:
+        lastx=statistics.median([e["x"] for e in w2])
+    x = lastx if CAMERA_TAIL_HOLD or w2 else (events[0]["x"] if events else W_/2)
     cam.append({"time":round(t,2),"x":round(x,2),"y":round(cy,2)}); t+=0.5
 data={"title":"Praeludium in D minore——Flos inter paginas positus","subtitle":"","composer":"saten ruiok",
       "svgPath":"score/score.svg","audioPath":"score/piano.wav",

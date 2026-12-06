@@ -531,6 +531,19 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
         <planeGeometry args={[data.width * S, (data.height + 100) * S]} />
         <meshStandardMaterial map={texture} roughness={1} metalness={0} color={SCORE.paper.material} />
       </mesh>
+      {/* Blank paper past the last measure. Single-line scores are scrolls, not pages:
+          with CAMERA_TAIL_HOLD the camera stops at the final bar, and without this the
+          frame would show void to the right of the paper. Data-driven and off by
+          default, so existing scenes render byte-identically. */}
+      {(data.paperTail ?? 0) > 0 && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[(data.width + (data.paperTail ?? 0) / 2) * S, -0.006, ((data.height - 100) * S) / 2]}
+        >
+          <planeGeometry args={[(data.paperTail ?? 0) * S, (data.height + 100) * S]} />
+          <meshStandardMaterial roughness={1} metalness={0} color={SCORE.paper.material} />
+        </mesh>
+      )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={SCENE.ground.position as [number, number, number]}>
         <planeGeometry args={[1000, 1000]} />
         <meshStandardMaterial color={SCENE.ground.color} roughness={1} />

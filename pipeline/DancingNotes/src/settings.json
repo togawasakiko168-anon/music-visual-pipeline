@@ -1,7 +1,17 @@
 {
-  "fps": 60,
-  "introFrames": 5,
-  "scoreScale": 0.04,
+  "render": {
+    "fps": 60,
+    "introFrames": 5,
+    "scoreScale": 0.04,
+    "width": 1920,
+    "height": 1080,
+    "trailSamples": 64,
+    "texture": {
+      "supersample": 4,
+      "extraHeight": 100,
+      "anisotropy": 16
+    }
+  },
   "style": {
     "cameraDistance": 0.95,
     "ambient": 0.44,

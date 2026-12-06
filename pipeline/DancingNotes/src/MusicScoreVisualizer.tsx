@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE, ACCENT, SCORE} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE, ACCENT, SCORE, RENDER} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -90,20 +90,20 @@ const useScoreTexture = () => {
         const image = new Image();
         const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
         if (doc.querySelector('parsererror')) throw new Error('Invalid score SVG');
-        doc.documentElement.setAttribute('width', String(data.width*4));
-        doc.documentElement.setAttribute('height', String(data.height*4));
+        doc.documentElement.setAttribute('width', String(data.width*RENDER.texture.supersample));
+        doc.documentElement.setAttribute('height', String(data.height*RENDER.texture.supersample));
         const url = URL.createObjectURL(new Blob(
           [new XMLSerializer().serializeToString(doc.documentElement)],
           {type:'image/svg+xml'},
         ));
         image.onload = () => {
           const canvas = document.createElement('canvas');
-          canvas.width = data.width * 4;
-          canvas.height = (data.height + 100) * 4;
+          canvas.width = data.width * RENDER.texture.supersample;
+          canvas.height = (data.height + RENDER.texture.extraHeight) * RENDER.texture.supersample;
           const ctx = canvas.getContext('2d')!;
           ctx.fillStyle = SCORE.paper.texture;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(image, 0, 400, data.width * 4, data.height * 4);
+          ctx.drawImage(image, 0, 400, data.width * RENDER.texture.supersample, data.height * RENDER.texture.supersample);
           ctx.fillStyle = SCORE.textColor;
           ctx.textAlign = 'center';
           ctx.font = `${SCORE.titlePx}px ${SCORE.fontFamily}`;
@@ -115,7 +115,7 @@ const useScoreTexture = () => {
           ctx.fillText(data.composer, canvas.width-SCORE.text.xFromRight, SCORE.text.y[2]);
           result = new THREE.CanvasTexture(canvas);
           result.colorSpace = THREE.SRGBColorSpace;
-          result.anisotropy = 16;
+          result.anisotropy = RENDER.texture.anisotropy;
           result.needsUpdate = true;
           URL.revokeObjectURL(url);
           if (!disposed) setTexture(result);
@@ -248,7 +248,7 @@ const getStarTexture = (() => {
 
 const Trail: React.FC<{landings: Activation[]; color: THREE.Color; t: number}> = ({landings, color, t}) => {
   const camera = useThree((s) => s.camera);
-  const T = TRAIL.seconds, N = 64;
+  const T = TRAIL.seconds, N = RENDER.trailSamples;
   const geom = useMemo(() => {
     if (t <= 0) return null;
     // Exact interval test: no note boundary inside the window, the pair is a rest, entry not started.

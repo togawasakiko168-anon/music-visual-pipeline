@@ -11,9 +11,9 @@ const settings = JSON.parse(
   fs.readFileSync(fileURLToPath(new URL('../src/settings.json', import.meta.url)), 'utf8'),
 );
 const config = {
-  FPS: settings.fps,
-  INTRO_FRAMES: settings.introFrames,
-  SCORE_SCALE: settings.scoreScale,
+  FPS: settings.render.fps,
+  INTRO_FRAMES: settings.render.introFrames,
+  SCORE_SCALE: settings.render.scoreScale,
 };
 
 const motion = {exports: {}};

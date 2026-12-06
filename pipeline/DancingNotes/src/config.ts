@@ -1,7 +1,8 @@
 import settings from './settings.json';
-export const FPS = settings.fps;
-export const INTRO_FRAMES = settings.introFrames;
-export const SCORE_SCALE = settings.scoreScale;
+export const RENDER = settings.render;
+export const FPS = settings.render.fps;
+export const INTRO_FRAMES = settings.render.introFrames;
+export const SCORE_SCALE = settings.render.scoreScale;
 export const STYLE = settings.style;
 export const NOTE_RING = settings.style.noteRing;
 export const PERFORMER = settings.style.performer;

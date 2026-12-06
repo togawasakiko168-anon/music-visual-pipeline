@@ -11,8 +11,8 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 
 | 项 | 路径 / 值 |
 |---|---|
-| Node | `C:\Users\21420\.dsh\tools\node22`（v22.14.0；系统 Node 是 v6 不能用） |
-| Python | `~/.dsh/skills/score-sync-guide/.venv`（verovio/music21/librosa/numpy/scipy/numba/partitura/parangonar） |
+| Node | 22.x（实测 v22.14.0；系统自带的老 Node 如 v6 不能用，装 Node 22 并把它的目录放到 PATH 最前） |
+| Python | 自建 venv（verovio/music21/librosa/numpy/scipy/numba/partitura/parangonar） |
 | ffmpeg | 9.0.2 |
 | 浏览器 | Edge（DmP 截图）、Chrome Headless Shell（Remotion 首次自动下载） |
 
@@ -84,7 +84,7 @@ DancingNotes\                         下层：三维舞台
 ### 4.1 DmP 上游（谱面 → 对齐 → 单行谱 + 时间表）
 
 ```powershell
-$py = "C:\Users\21420\.dsh\skills\score-sync-guide\.venv\Scripts\python.exe"
+$py = "<你的 venv>\Scripts\python.exe"   # 换成自己建的那个 venv
 cd DmP
 $env:TEMP="$PWD\out\tmp_fresh"; $env:TMP=$env:TEMP   # music21 缓存必须落可写目录
 # manifest.json 里写 score / audio / structure / audio_duration_sec

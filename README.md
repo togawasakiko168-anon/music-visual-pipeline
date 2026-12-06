@@ -193,6 +193,8 @@ npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
 **已随仓库提供**的复现材料：
 
 - `src/score-data.json`：1181 个音符事件 + 相机关键帧，工程可直接渲染；
+- `public/score/score.svg`：单行谱面纹理（`viewBox="0 0 9530 327"`，与 `score-data.json` 的 `width/height` 同源，1.0 MB）。这是三维舞台的纸面，**第一帧就要加载**，无它整个工程渲不出任何画面；
+- 音轨 `public/score/piano.wav` 体积大（23 MB）不入库，`02_install.bat` 会用 ffmpeg 从 `examples/praeludium/Praeludium.mp3` 现生成（48 kHz / 立体声 / 16 bit）；
 - `output/analysis/music-analysis.json`、`output/geometry_line.json`：对齐用的两个中间产物；
 - 三个对齐脚本已改为**仓库相对路径**（`ROOT = Path(__file__).resolve().parents[1]`），clone 后无需改路径即可运行：
 
@@ -205,6 +207,7 @@ python scripts/_build_voicealign.py     # 重新生成 src/score-data.json
 
 - 谱带那半条管线（DmP：透明 PNG 谱带 + 播放线）不在本仓库，因此这里能渲出**三维母版**，不能直接合成带谱带的成片；
 - `scripts/read-music.py` 只接受 MXL；普通 `.musicxml` 需先打包成 `.mxl`。
+- 换曲子时 `score.svg` 需用 `scripts/engrave.mjs` 重新排（`node scripts/engrave.mjs <谱>.musicxml public/score/`，输出 `page-1.svg` 改名 `score.svg`），并同步 `score-data.json` 的 `width/height`。
 
 ## Author
 

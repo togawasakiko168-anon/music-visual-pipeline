@@ -9,3 +9,6 @@
 *.mp4 binary
 *.wav binary
 *.mxl binary
+
+# Windows 批处理必须保持 CRLF，否则 cmd 解析可能异常
+*.bat text eol=crlf

@@ -1,7 +1,9 @@
 node_modules/
 .venv/
 output/
-public/score/*.svg
+# 谱面纹理必须随仓库分发（渲染第一帧就要用），不要忽略
+# public/score/*.svg
+# 音轨体积大，由 02_install.bat 从 examples/praeludium/Praeludium.mp3 现生成
 public/score/*.wav
 *.mp4
 *.mov

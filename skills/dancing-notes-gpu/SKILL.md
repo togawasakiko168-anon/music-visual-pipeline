@@ -3,7 +3,7 @@ name: dancing-notes-gpu
 description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合成为一部音乐可视化短片。含 DmP 对齐/排谱/透明 PNG 谱带、DancingNotes(Remotion/Three) 三维场景、声部金蓝配色、贴谱面四芒星、连续丝带尾迹、GPU(ANGLE) 渲染与 ffmpeg 单路音频合成。用于"3D 音符""谱面同步视频""音乐可视化"类需求。
 ---
 
-# 音乐可视化双管线 · 定稿实操记录
+# DancingNotes · 三维音乐舞台定稿实操记录
 
 原始作品由 **DmP** 谱带管线（Python+CDP 出透明谱带 PNG）与 **DancingNotes** 三维舞台（Remotion+Three）两部分共同构成，最后由 ffmpeg 合成为成片，音频只加一次。**本仓库只开放 DancingNotes 这一段**；DmP 上游与最终合成流程不包含在当前交付中。本文所有数值均在 `Praeludium in D minore——Flos inter paginas positus` 上实测；换曲需重跑映射。
 
@@ -342,9 +342,19 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 
 ## 八、已知边界
 
+**排谱形态固定为单行单页。** `engrave.mjs:10` 的参数是 `pageWidth:30000, pageHeight:900, breaks:'none', svgViewBox:true`；数据层 `system` 恒为 0。样例谱面纹理为 **9530×327**。
+
 - 单页 SVG；多页需拼接并同步变换坐标（未做）。
 - 声部来自 MusicXML `<voice>`；换曲必须重跑映射。
 - **覆盖率为 88.2%（1181/1339）**：158 个音符找不到可信对应，明确标记未匹配、不做假匹配。画面表现为这些音符没有落点，未设计"静态显示"方案。
 - **2.5s 处保留一处折返**：两个音符相隔约 11ms、谱面位置相距约 0.72 列，属于音符时间与谱面几何本身的关系，逐声部对齐未改变其时间关系。定性为运动表现，不再修改数据去消除。
 - 逐声部匹配的前提是 `music-analysis.json` 的 `staff/voice` 正确；MIDI 数据只有 `track=1 / channel=0`，没有声部信息，声部归属完全依赖谱面。
 - 4K/60 未验证；定稿 1080p60，成片 120.45s。
+
+### 长曲目的单行谱宽度风险（**风险推断，不是已知故障**）
+
+- 谱面高度固定 900，**宽度随曲目内容线性增长**；`breaks:'none'` 表示不会自动换行。
+- WebGL 有 `MAX_TEXTURE_SIZE`，由设备决定（常见 8192 或 16384）。超过上限时纹理通常无法正常上传，表现为纸面贴图缺失、整块发黑或渲染直接报错。
+- **未实测**：多长的曲子会超过某台机器的上限、超限时的确切报错形态，都没有验证过。样例 120.45 s / 9530 px 远低于常见上限，但**不构成对长曲的保证**。
+- Agent 自查（`engrave` 之后、渲染之前做）：若 `output\engraved_line\` 出现 `page-2.svg` 及以上，或 `output\geometry_line.json` 的 `width` 接近设备 `MAX_TEXTURE_SIZE`，按"当前流程不支持"处理，不要硬渲。
+- 超限后的出路（均未实现）：多行排谱、分页渲染后拼接、按时间分段渲染再合成。

@@ -46,6 +46,20 @@
         "densityK": 0.12,
         "densityN": 8
       }
+    },
+    "camera": {
+      "fov": 43,
+      "framing": {
+        "height": 9.3,
+        "depth": 13.85,
+        "lateral": 5.85
+      },
+      "aim": {
+        "x": 0.65,
+        "z": 0.65
+      },
+      "tilt": 0.055,
+      "push": 0.018
     }
   }
 }

@@ -20,7 +20,7 @@ import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import rawData from './score-data.json';
 import type {ScoreData} from './types';
-import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL} from './config';
+import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
 const rawScore: ScoreData = rawData;
@@ -480,12 +480,12 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
   useLayoutEffect(() => {
     const track = cameraTrack(data.camera,t);
     const x = track.x;
-    const dolly = 1 - 0.018 * Math.max(0,t) / data.musicDuration;
+    const dolly = 1 - CAMERA.push * Math.max(0,t) / data.musicDuration;
     const distance = STYLE.cameraDistance * dolly;
-    const aimZ = track.z - .65;
-    camera.position.set(x + .65 - 5.85*distance, 9.3*distance, aimZ + 13.85*distance);
-    camera.up.set(.055,1,0);
-    camera.lookAt(x+.65,0,aimZ);
+    const aimZ = track.z - CAMERA.aim.z;
+    camera.position.set(x + CAMERA.aim.x - CAMERA.framing.lateral*distance, CAMERA.framing.height*distance, aimZ + CAMERA.framing.depth*distance);
+    camera.up.set(CAMERA.tilt,1,0);
+    camera.lookAt(x+CAMERA.aim.x,0,aimZ);
     camera.updateMatrixWorld();
     const focusPoint = new THREE.Vector3(x, 0, track.z).applyMatrix4(
       camera.matrixWorldInverse,
@@ -556,7 +556,7 @@ const ReadyVisualizer: React.FC = () => {
           height={height}
           frameloop="never"
           dpr={1}
-          camera={{fov: 43, near: 0.1, far: 180}}
+          camera={{fov: CAMERA.fov, near: 0.1, far: 180}}
           gl={{
             antialias: true,
             alpha: false,

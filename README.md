@@ -149,12 +149,12 @@ Edge 仅用于上游 DmP 的 CDP 截图流程；运行本仓库不需要 Edge。
 
 | 问题        | 根因                                       | 修法                                                |
 | --------- | ---------------------------------------- | ------------------------------------------------- |
-| 谱面整片空白    | Verovio 6.4.1 输出的外层 `<svg>` 缺少 `viewBox` | 排谱时启用 `"svgViewBox": True`                        |
+| 谱面整片空白    | Verovio 输出的外层 `<svg>` 缺少 `viewBox`（本仓库定版 6.3.0） | 排谱时启用 `"svgViewBox": True`                        |
 | 球体全白      | `multiplyScalar(1.9)` 导致 RGB 三通道饱和       | 将系数调整为 1.28 / 1.02                                |
 | 星芒不可见     | 音符判定对象错误，且射线过细，被抗锯齿抹平                    | 改用刚落地的音符判定，并加宽射线                                  |
 | 星芒像贴纸     | `Sprite` 始终正对相机                          | 改用 `mesh + plane`，使其与谱面共面                         |
 | 尾迹折断      | 使用分段 Tube 拼接                             | 改为单条三角带，并继承侧向量符号                                  |
-| 修改源码后效果不变 | `npm run render` 复用了 Webpack 缓存          | 使用 `npx remotion render ... --bundle-cache=false` |
+| 修改源码后效果不变 | `npx remotion render` 复用了 Webpack 缓存          | 使用 `npx remotion render ... --bundle-cache=false` |
 
 完整问题清单共 12 条，见技能文档。
 
@@ -306,7 +306,7 @@ python scripts/_build_voicealign.py
 node scripts/engrave.mjs <谱>.musicxml public/score/
 ```
 
-脚本输出 `page-1.svg`，需将其改名为 `score.svg`。
+脚本输出 `page-1.svg` … `page-N.svg`。单行谱（`pageWidth: 30000`、`breaks: none`）通常只有一页：确认只有 `page-1.svg` 后改名为 `score.svg`；若出现多页，说明换行被触发，需要先拼接再用。
 
 ## Author
 

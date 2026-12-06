@@ -1,12 +1,10 @@
 {
-  "name": "dancing-notes-starter",
+  "name": "dancing-notes-pipeline",
   "version": "1.0.2",
   "private": true,
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
-    "validate": "node scripts/validate.mjs",
-    "render": "node scripts/render.mjs",
     "test": "node --test scripts/regression.test.mjs"
   },
   "dependencies": {
@@ -27,10 +25,17 @@
     "@types/web": "0.0.166"
   },
   "license": "MIT",
-  "author": "言说新事 (SyanChen7)",
-  "homepage": "https://github.com/SyanChen7/dancing-notes",
+  "author": "平山orz",
+  "contributors": [
+    {
+      "name": "SyanChen7 (言说新事)",
+      "url": "https://github.com/SyanChen7/dancing-notes",
+      "comment": "upstream DancingNotes template: visual concept and scene skeleton (MIT)"
+    }
+  ],
+  "homepage": "https://github.com/togawasakiko168-anon/music-visual-pipeline",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SyanChen7/dancing-notes.git"
+    "url": "https://github.com/togawasakiko168-anon/music-visual-pipeline.git"
   }
 }

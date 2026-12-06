@@ -190,6 +190,8 @@ ffmpeg -v error -y -i <新录音>.mp3 -ar 48000 -ac 2 -c:a pcm_s16le public\scor
 
 **`musicDuration` 不从任何数据里读。** 它既不由 `music-analysis.json` 推出，也不由 ffprobe 读出，就是脚本里写死的 `120.45`，必须人工填成新录音的时长（秒，两位小数）。
 
+**时间基准是绝对的。** 事件时间保留 MIDI/录音的原始原点，**不减首事件时间**；`t0` 以 `audioLeadIn` 写出，含义是「首事件在原始时间轴上的位置」，不是合成时要再叠加的延迟。合成因此只需要一句 `adelay=83`——入场 5 帧，除此之外不再有任何按曲子计算的裁剪量。旧数据没有 `timeBase` 字段，属于归一化口径（首事件 = 0）；重新生成会整体前移一个 `audioLeadIn`，两套数据不要混用。BWV 578 的对照：减 t0 时画面比声音早 0.518 s，改绝对时间后首音差 17.5 ms（mp3 编码器预填充，1 帧内）。
+
 **为什么音频不参与渲染、却仍必须对齐：** 母版用 `--muted`，音轨不进入渲染；但 `musicDuration` 决定 `durationInFrames = ceil(musicDuration×fps) + INTRO_FRAMES`（`src\compositions.tsx:9`）。填错一秒，母版长度就和录音对不上，别人拿母版合成时会整体错位。
 
 **验证口径（不要用"和录音只差 1 帧"去量）：** 母版时长 = `durationInFrames / FPS`，其中 `durationInFrames` **包含入场帧**，因此必然比录音长 `INTRO_FRAMES` 帧左右。以样例核对：`120.45×60 = 7227` → `ceil = 7227` → `+5 = 7232` 帧 → `7232/60 = 120.5333 s`，比录音 120.45 s 多 5 帧（≈83 ms），**这是正常的**。
@@ -257,6 +259,8 @@ python scripts\_build_voicealign.py      # 无命令行参数，全部路径相�
 | 副作用 | 无。不改输入、不改运动参数 |
 
 输出字段：`title / subtitle / composer / svgPath / audioPath / width / height / musicDuration / events / activations / camera`，`events` 每项含 `time, x, y, staff, voice, pitch, velocity, duration, scoreId, kind, system, eventId`。
+
+另有两个时间轴元数据：`timeBase`（新数据为 `"absolute"`；缺省表示旧的归一化口径）与 `audioLeadIn`（首事件在原始时间轴上的位置，仅供核对，不参与合成计算）。
 
 **换曲必须手改的三处硬编码**（在同一文件内，第 4 步之前改）：
 
@@ -367,6 +371,7 @@ for voice in ("1|1", "1|2", "2|5", "2|6"):
 - **2.5s 处保留一处折返**：两个音符相隔约 11ms、谱面位置相距约 0.72 列，属于音符时间与谱面几何本身的关系，逐声部对齐未改变其时间关系。定性为运动表现，不再修改数据去消除。
 - 逐声部匹配的前提是 `music-analysis.json` 的 `staff/voice` 正确；MIDI 数据只有 `track=1 / channel=0`，没有声部信息，声部归属完全依赖谱面。
 - 4K/60 未验证；定稿 1080p60，成片 120.45s。
+- **地面尺寸跟谱纸走。** 场景地面横向取 `max(1000, 2 × (width×scale − 22 + 58))`，纵向固定 1000。样例谱纸 381 单位时仍为 1000（几何不变）；BWV 578 的 599.5 单位会扩到 1271——不扩的话，曲尾镜头走到 x≈596 会看到地面边缘之外的空场（实测大片纯黑）。
 
 ### 长曲目的单行谱宽度风险（**风险推断，不是已知故障**）
 

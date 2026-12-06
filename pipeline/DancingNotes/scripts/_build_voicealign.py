@@ -84,11 +84,16 @@ for eid, lst in byev.items():
     final.append(lst[0])
 final.sort(key=lambda c: c[2]["time"])
 
+# 事件时间保持 MIDI/录音的绝对时间轴，不减 t0。
+# 减 t0 等于假设录音开头没有静音；录音一旦有前导静音（BWV578 实测 0.518s），
+# 画面就会比声音早整整一个 t0，而且合成时必须按曲子手工裁剪才对得上。
+# t0 只作为 audioLeadIn 元数据写出：它是「首事件在原始时间轴上的位置」，
+# 不是要在合成时再叠加的延迟——合成只补入场 5 帧（adelay=83）。
 t0=min(ev["time"] for _,_,ev,_ in final); t1=max(ev["time"]+ev["duration"] for _,_,ev,_ in final)
 events=[]
 for k,(vkey,sn,ev,r) in enumerate(final):
     g=geo[sn["id"]]
-    events.append({"time": round(ev["time"]-t0,4), "x": round(g["x"],2), "y": round(g["y"],2),
+    events.append({"time": round(ev["time"],4), "x": round(g["x"],2), "y": round(g["y"],2),
                    "staff": sn["staff"], "voice": sn["voice"], "pitch": sn["pitch"], "velocity": ev["velocity"],
                    "duration": round(ev["duration"],4), "scoreId": sn["id"], "kind":"attack", "system":0,
                    "eventId": "e%04d" % k})
@@ -117,6 +122,7 @@ while t<=MUSIC_DURATION+1e-9:
 data={"title":"Praeludium in D minore——Flos inter paginas positus","subtitle":"","composer":"saten ruiok",
       "svgPath":"score/score.svg","audioPath":"score/piano.wav",
       "width":W_,"height":H_,"musicDuration":MUSIC_DURATION,
+      "timeBase":"absolute","audioLeadIn":round(t0,4),
       "events":events,"activations":events,"camera":cam}
 outp=ROOT/"src/score-data.voicealign.json"
 outp.write_text(json.dumps(data,ensure_ascii=False,indent=1),encoding="utf-8")

@@ -73,32 +73,32 @@ python render_frames.py --page ribbon.html --data build/data.js `
 
 ## 4. 与主项目合成
 
+合成由主项目的唯一入口 `pipeline/DancingNotes/scripts/mux.py` 完成。**不要在别处手写 ffmpeg 合成命令**。
+
 ```powershell
 # MASTER  主项目三维母版（--muted）
 # FRAMES  本扩展产出的透明序列目录
-# AUDIO   录音
-ffmpeg -y -i MASTER -framerate 60 -i FRAMES/%05d.png -i AUDIO `
-  -filter_complex "[1:v]setpts=PTS+0.633333/TB[b];[0:v][b]overlay=0:0:format=auto:eof_action=pass[ov];[2:a]adelay=83|83[a]" `
-  -map "[ov]" -map "[a]" -t 187.783333 `
-  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 256k out_with_ribbon.mp4
+# AUDIO   原始录音
+python ..\..\pipeline\DancingNotes\scripts\mux.py `
+  --video MASTER --frames FRAMES --audio AUDIO --out out_with_ribbon.mp4
 ```
 
-三个数字不是随手写的：
+下面三件事由 `mux.py` 自动处理，**不需要手填**：
 
-| 参数 | 值 | 含义 |
-|---|---|---|
-| 谱带延迟 | `0.633333` s | = 片段起点（音频绝对时间，BWV 578 为 0.546–0.55）+ `5/60` 入场 |
-| 音频延迟 | `83` ms | 母版帧 0 = 音乐 −5/60 s |
-| `-t` | `187.783333` | 成片时长，与母版一致 |
+| 事项 | 处理方式 |
+|---|---|
+| 谱带帧与母版对齐 | 两者帧 0 同源，直接按帧号叠加 |
+| 音频延迟 | 由 `settings.json` 的 `introFrames / fps` 推导（当前 `5/60 = 83 ms`） |
+| 视频短于音频 | 冻结尾帧补足；**不截断音频** |
 
-`eof_action=pass`：谱带数据结束后不再叠加，后面只有三维舞台（不冻结、不拉伸）。
+`mux.py` 会拒绝 `afade` / `atrim` / `atempo` / `-t` / `-shortest`，并在合成前后校验源音频 SHA-256。
 
 ---
 
 ## 5. 已知边界
 
 - 单行谱、单系统；多系统谱面这个页面不处理
-- `renderAt(t)` 目前接收**片段内相对时间**（以 `data.js` 自身的 0 为原点）。全链路绝对时间契约尚未落地，换曲时仍要按数据端给出的起点计算延迟
+- `renderAt(t)` 接收**片段内绝对时间**：`render_frames.py` 传入 `T_START + f/FPS`，而 `T_START = -introFrames/fps` 来自与三维同源的 `settings.json`。换曲时不需要再手工计算起点
 - 未做：播放线之外的时间轴控件、多页谱拼接、4K
 
 ---

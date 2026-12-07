@@ -13,6 +13,7 @@ const settings = JSON.parse(
 const config = {
   FPS: settings.render.fps,
   INTRO_FRAMES: settings.render.introFrames,
+  ENTRY_SECONDS: settings.style.entrySeconds,
   SCORE_SCALE: settings.render.scoreScale,
 };
 
@@ -24,7 +25,7 @@ const compiled = ts.transpileModule(
 new Function('require', 'exports', compiled)(() => config, motion.exports);
 const {stateAt, jumpInside, isFrozenWindow, performanceAt} = motion.exports;
 
-const INTRO = config.INTRO_FRAMES / config.FPS; // 5/60 s = the entry lead-in
+const INTRO = config.ENTRY_SECONDS; // 入场动画时长（秒），不再由 INTRO_FRAMES/FPS 派生
 const S = config.SCORE_SCALE;
 
 const note = (over = {}) => ({

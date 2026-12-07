@@ -80,7 +80,7 @@ pipeline\DancingNotes\
 
 **画布与时间**：1920×1080、60fps、`INTRO_FRAMES=5`。
 3D 帧 0 = 音乐 −5/60s，帧 5 = 音乐 0s；DmP 帧 0 = 音乐 0s。
-合成时 PNG 序列延后 **5 帧**，音频 `adelay=83`。
+合成统一由 `pipeline/DancingNotes/scripts/mux.py` 完成：PNG 序列从帧 0 起与母版逐帧对齐，音频延迟由 `settings.json` 的 `introFrames / fps` **自动推导**（当前 `5/60 = 83 ms`），不要手填。
 
 **声部配色**（`voiceColors.ts`）
 
@@ -190,7 +190,7 @@ ffmpeg -v error -y -i <新录音>.mp3 -ar 48000 -ac 2 -c:a pcm_s16le public\scor
 
 **`musicDuration` 不从任何数据里读。** 它既不由 `music-analysis.json` 推出，也不由 ffprobe 读出，就是脚本里写死的 `120.45`，必须人工填成新录音的时长（秒，两位小数）。
 
-**时间基准是绝对的。** 事件时间保留 MIDI/录音的原始原点，**不减首事件时间**；`t0` 以 `audioLeadIn` 写出，含义是「首事件在原始时间轴上的位置」，不是合成时要再叠加的延迟。合成因此只需要一句 `adelay=83`——入场 5 帧，除此之外不再有任何按曲子计算的裁剪量。旧数据没有 `timeBase` 字段，属于归一化口径（首事件 = 0）；重新生成会整体前移一个 `audioLeadIn`，两套数据不要混用。BWV 578 的对照：减 t0 时画面比声音早 0.518 s，改绝对时间后首音差 17.5 ms（mp3 编码器预填充，1 帧内）。
+**时间基准是绝对的。** 事件时间保留 MIDI/录音的原始原点，**不减首事件时间**；`t0` 以 `audioLeadIn` 写出，含义是「首事件在原始时间轴上的位置」，不是合成时要再叠加的延迟。合成因此由 `scripts/mux.py` 统一处理：音频延迟恒为 `introFrames / fps`，除此之外不再有任何按曲子计算的裁剪量。旧数据没有 `timeBase` 字段，属于归一化口径（首事件 = 0）；重新生成会整体前移一个 `audioLeadIn`，两套数据不要混用。BWV 578 的对照：减 t0 时画面比声音早 0.518 s，改绝对时间后首音差 17.5 ms（mp3 编码器预填充，1 帧内）。
 
 **为什么音频不参与渲染、却仍必须对齐：** 母版用 `--muted`，音轨不进入渲染；但 `musicDuration` 决定 `durationInFrames = ceil(musicDuration×fps) + INTRO_FRAMES`（`src\compositions.tsx:9`）。填错一秒，母版长度就和录音对不上，别人拿母版合成时会整体错位。
 
@@ -225,18 +225,17 @@ $env:DMP_FPS="60"; $env:DMP_ALPHA="1"; $env:TEMP="$PWD\out\tmp_fresh"; $env:TMP=
 
 注意：`render_frames.py --page` 会读 `demo\credits_data.js`，不存在会崩——先放一个 `window.CREDITS = {refs:[]};`。
 
-### 4.4 合成（**存档，不可执行**：谱带 PNG 与合成链路不在本仓库）
-
-本仓库交付到 `silent_full.mp4` 为止。若用户已有 DmP 产出的透明帧序列，可用下面的命令自行合成（`$N` 为 DancingNotes 目录）：
+### 4.4 合成（**唯一入口：`scripts/mux.py`**）
 
 ```powershell
-ffmpeg -y -i $N\output\silent_full.mp4 -framerate 60 -start_number 0 `
-  -i demo\frames_ribbon_full\%05d.png -i <录音>.mp3 `
-  -filter_complex "[1:v]setpts=PTS-STARTPTS+5/60/TB[t];[0:v][t]overlay=0:0:shortest=1[v];[2:a]atrim=0:120.45,asetpts=PTS-STARTPTS,adelay=83|83[a]" `
-  -map "[v]" -map "[a]" -t 120.45 -c:v libx264 -crf 16 -pix_fmt yuv420p -c:a aac -b:a 256k demo\final_full.mp4
+python scripts\mux.py --video output\silent_full.mp4 `
+  --frames ..\..\extensions\score-ribbon\frames --audio <录音>.wav `
+  --out output\final_full.mp4
 ```
 
-（`-start_number 0` 与 `frames_ribbon_full\00000.png` 对应；写成 1 会整体错一帧。）
+`mux.py` 只做三件事：谱带帧叠加（帧 0 与母版对齐）、音频延迟（`introFrames/fps`，不手填）、视频不足时冻结尾帧补足。它拒绝 `afade`/`atrim`/`atempo`/`-t`/`-shortest` 等会改动音频的参数，并在合成前后校验源音频 SHA-256。
+
+存档说明：本仓库交付到 `silent_full.mp4` 为止；谱带帧需要上游排谱产出 `data.js` 后另行渲染。
 
 ### 4.5 可选谱带扩展（`extensions/score-ribbon/`）
 
@@ -260,7 +259,7 @@ python render_frames.py --page ribbon.html --data build/data.js --frames frames
 
 1. `render_frames.py` 默认只认 `renderEnd`，缺失直接报错；旧数据须显式 `--allow-legacy-clip-end`，且不得写回 `clipEnd`
 2. `renderEnd` 必须覆盖最后一个小节的**完整时值**，不是最后一个音符的起音
-3. 谱带相对母版延后 `clipStart + 5/60` 秒（BWV 578 为 `0.55 + 0.0833 = 0.6333`），音频 `adelay=83`
+3. 谱带帧与母版逐帧同源（两者帧 0 都对应音乐 `−introFrames/fps`）；合成交给 `scripts/mux.py`，不手填延迟
 
 已知坑：**没有 `viewBox` 的谱面**会让 `SCALE = 200 / VBH` 得到 `Infinity`、宽高变 `NaN`、整张谱面不渲染；`ribbon.html` 已回退到读 `width/height` 属性并加了有限性检查。把 `clipEnd` 当渲染终点用，会丢掉最后两小节（BWV 578 实测差 8 秒）。
 
@@ -401,7 +400,7 @@ DP 先给 77、81 配上 0.502 的事件，轮到 86 时只能找 ≥0.502 的�
 - **逐帧扫描**：`ffmpeg -vf scale=480:270` 抽全帧，统计亮度均值/逐帧差/近白占比。
   ⚠️ 本文件此前的「亮度 72.8–80.5」是**换金蓝配色之前**测得，配色与倍率改动后**未复测**；下一版必须先重跑再引用。
 - **ffprobe**：宽高/帧率与配置一致；时长按 4.2.1 的口径核对（先扣 `INTRO_FRAMES`，再与录音比，差 ≤1 帧）。
-- **音频唯一性**：只用一次 mp3，`adelay=83`；不要用 DmP 自带混音的 mp4。
+- **音频唯一性**：只用一次录音；合成走 `scripts/mux.py`（延迟由 `introFrames/fps` 推导），不要用 DmP 自带混音的 mp4
 
 ## 八、已知边界
 

@@ -55,7 +55,7 @@ npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle
 
 1. 读 [extensions/score-ribbon/README.md](extensions/score-ribbon/README.md)
 2. 渲染透明谱带序列（依赖上游排谱产出的 `data.js`）
-3. 按该文档给出的 ffmpeg 命令合成：谱带延后 `0.633333 s`、音频 `adelay=83`、`-t 187.783333`
+3. 用 `pipeline/DancingNotes/scripts/mux.py` 合成（唯一正式入口）：音频延迟由 `settings.json` 的 `introFrames / fps` 自动推导，谱带帧与母版逐帧对齐，不手填任何延迟或时长
 
 谱带是可选项；不装它，项目本身就是完整的三维舞台。
 

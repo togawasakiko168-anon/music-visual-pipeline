@@ -13,6 +13,7 @@
     }
   },
   "style": {
+    "entrySeconds": 0.08333333333333333,
     "cameraDistance": 0.95,
     "ambient": 0.44,
     "directional": 0.55,

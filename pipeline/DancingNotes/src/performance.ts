@@ -13,9 +13,8 @@ export type Activation = {
   system: number;
   eventId: string;
 };
-import {FPS, INTRO_FRAMES, SCORE_SCALE} from './config';
-export {INTRO_FRAMES, SCORE_SCALE};
-export const INTRO_SECONDS = INTRO_FRAMES / FPS;
+import {ENTRY_SECONDS, INTRO_FRAMES, SCORE_SCALE} from './config';
+export {ENTRY_SECONDS, INTRO_FRAMES, SCORE_SCALE};
 // Repeated noteheads keep the latest triggered ring, regardless of input order.
 // Equal-time ties keep the later entry, matching the original sorted-data behavior.
 // Per-scoreId index, built once per activation array. Keeps the original rule:
@@ -115,7 +114,7 @@ export const stateAt = (targets: Activation[], t: number): MotionState => {
   const age = t - current.time;
   const landed = age >= 0;
   const resting = !!next && (next.system !== current.system || next.time - current.time - current.duration > 0.65);
-  const enteringNext = resting && t >= next.time - INTRO_SECONDS;
+  const enteringNext = resting && t >= next.time - ENTRY_SECONDS;
   const entryTarget = enteringNext ? next : current;
   const departing = !!next && landed && !resting;
   return {i, current, next, age, landed, resting, enteringNext, departing, entryTarget};
@@ -135,7 +134,7 @@ export const isFrozenWindow = (targets: Activation[], t: number, T: number) => {
   const sBack = stateAt(targets, t - T);
   if (sNow.i !== sBack.i) return false;           // a note boundary lies inside the window
   if (!sNow.resting || !sNow.next) return false;  // departing would move the ball
-  if (t >= sNow.next.time - INTRO_SECONDS) return false; // entry jump already inside the window
+  if (t >= sNow.next.time - ENTRY_SECONDS) return false; // entry jump already inside the window
   return true;
 };
 
@@ -143,7 +142,7 @@ export const isFrozenWindow = (targets: Activation[], t: number, T: number) => {
  * Interval-level discontinuity test.
  *
  * For a sample interval (t0, t1] we enumerate every event boundary that can change the轨迹:
- * each note's onset `time` and its entry start `time - INTRO_SECONDS`. At each one we probe the
+ * each note's onset `time` and its entry start `time - ENTRY_SECONDS`. At each one we probe the
  * position just before and just after. A real position jump shows up as a finite difference at ε→0;
  * continuous motion (even a very fast note change) gives ~0.
  *
@@ -151,7 +150,7 @@ export const isFrozenWindow = (targets: Activation[], t: number, T: number) => {
  */
 export const jumpInside = (targets: Activation[], t0: number, t1: number, eps = 1e-6) => {
   if (!(t1 > t0)) return false;
-  const minT = t0 - INTRO_SECONDS;
+  const minT = t0 - ENTRY_SECONDS;
   let lo = 0, hi = targets.length - 1, first = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
@@ -159,8 +158,8 @@ export const jumpInside = (targets: Activation[], t0: number, t1: number, eps = 
   }
   if (first < 0) return false;
   // NOTE: the entry boundary of a note lies INTRO before its onset, so the scan must run to t1+INTRO.
-  for (let k = first; k < targets.length && targets[k].time <= t1 + INTRO_SECONDS; k++) {
-    const tn = targets[k].time, te = tn - INTRO_SECONDS;
+  for (let k = first; k < targets.length && targets[k].time <= t1 + ENTRY_SECONDS; k++) {
+    const tn = targets[k].time, te = tn - ENTRY_SECONDS;
     for (const tau of [te, tn]) {
       if (tau > t0 && tau <= t1) {
         const a = performanceAt(targets, tau - eps).position;
@@ -282,7 +281,7 @@ export const performanceAt = (targets: Activation[], t: number) => {
   // Binary search: deterministic for any frame, no dependence on render order.
   const st = stateAt(targets, t);
   const {i, current, next, age, landed, resting, enteringNext, entryTarget, departing} = st;
-  const entryPhase = Math.max(0, Math.min(1, (t - entryTarget.time + INTRO_SECONDS) / INTRO_SECONDS));
+  const entryPhase = Math.max(0, Math.min(1, (t - entryTarget.time + ENTRY_SECONDS) / ENTRY_SECONDS));
   const u = departing ? Math.max(0, Math.min(1, age / (next!.time - current.time))) : 1;
   const position: [number, number, number] = departing
     ? (ARC_MODE === 'v12' ? flightPoint(targets, i, u) : arcPoint(current, next!, u))

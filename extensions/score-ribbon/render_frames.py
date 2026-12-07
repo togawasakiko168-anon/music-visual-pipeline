@@ -23,12 +23,28 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent
 PAGE = (ROOT / "player.html").as_uri()
 FRAMES = ROOT / "frames"
-OUT_MP4 = ROOT / "demo_m2_opening.mp4"
 EDGE = os.environ.get("SCORE_RIBBON_BROWSER") or r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 PORT = 9333
-FPS = int(os.environ.get('DMP_FPS','30'))
-T_START = -4.5        # 乐章间过渡从 -4.5 秒开始（与 player.html 的 INTRO 一致）
-T_END = 40.364        # 数据里没有 clipEnd 时的默认结束时刻（按谱面速度的第 9 小节开头）；有对齐数据时以 SCORE.clipEnd 为准
+# 时间轴来自与三维渲染相同的 settings.json；谱带不再维护自己的时间原点。
+_SETTINGS_PATH = ROOT.parents[1] / "pipeline" / "DancingNotes" / "src" / "settings.json"
+if not _SETTINGS_PATH.exists():
+    raise SystemExit(f"找不到共享配置 {_SETTINGS_PATH}；谱带时间轴必须与三维同源，拒绝回退。")
+_SETTINGS = json.loads(_SETTINGS_PATH.read_text(encoding="utf-8"))
+FPS = int(_SETTINGS["render"]["fps"])
+INTRO_FRAMES = int(_SETTINGS["render"]["introFrames"])
+T_START = -INTRO_FRAMES / FPS      # 片段起点（秒）：帧 0 对应音乐 -intro/fps
+T_END = 40.364                     # 数据里没有 clipEnd 时的旧数据回退值
+
+
+def warn_deprecated_fps_env() -> None:
+    """DMP_FPS 已弃用：帧率统一来自 settings.json，环境变量不再生效。"""
+    value = os.environ.get("DMP_FPS")
+    if value is None:
+        return
+    print(f"[deprecated] DMP_FPS={value} 已弃用：谱带帧率统一读取 settings.json 的 "
+          f"render.fps={FPS}。")
+    if value.strip() != str(FPS):
+        print(f"[deprecated] 环境变量值 {value} 被忽略，实际使用 {FPS}。")
 
 
 # ---------------- 极简 WebSocket 客户端（只够 DevTools 协议用） ----------------
@@ -154,11 +170,10 @@ def shot(ws: WS, t: float, path: pathlib.Path, jpeg: bool = False) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    warn_deprecated_fps_env()
     ap.add_argument("--probe", nargs="*", type=float, help="只截这些时刻的单帧到 demo/probe/")
     ap.add_argument("--data", default="build/data.js", help="数据文件，相对 demo/，如 build_m4/data.js")
     ap.add_argument("--query", default="", help="附加到页面地址的参数，如 opdemo=1（只用于检查版式）")
-    ap.add_argument("--out", default=None, help="输出 mp4 路径（默认 demo/demo_m2_opening.mp4）")
-    ap.add_argument("--t-start", type=float, default=None, help="片段从第几秒开始（默认 -4.5，含乐章间过渡）")
     ap.add_argument("--frames", default=None, help="帧目录（默认 demo/frames）")
     ap.add_argument("--port", type=int, default=None, help="浏览器调试端口（默认 9333）；与另一个渲染同时跑时换一个，如 9334")
     ap.add_argument("--page", default=None, help="换一个页面（相对 demo/），如 credits.html（片尾）；默认 player.html")
@@ -167,11 +182,9 @@ def main() -> None:
     ap.add_argument("--t-end",type=float, default=None, help="片段到第几秒结束（默认 clipEnd）；乐章结尾要留出谱面滚出、余响消散的时间时用")
     ap.add_argument("--jpeg",action="store_true", help="帧用 JPEG（质量 92）截图，比 PNG 快，用于审听用的合集")
     args = ap.parse_args()
-    global T_START, FRAMES, OUT_MP4, PORT, PAGE
+    global FRAMES, PORT, PAGE
     if args.page:
         PAGE = (ROOT / args.page).as_uri()
-    if args.t_start is not None:
-        T_START = args.t_start
     if args.frames:
         FRAMES = pathlib.Path(args.frames)
     if args.out:
@@ -184,9 +197,7 @@ def main() -> None:
     try:
         ws = WS(url)
         open_page(ws, args.data + (("&" + args.query) if args.query else ""))
-        info = json.loads(evaluate(ws, "JSON.stringify({clipEnd: SCORE.clipEnd || null, renderEnd: SCORE.renderEnd || null, audio: SCORE.audio || null, intro: window.INTRO_SEC || null})"))
-        if args.t_start is None and info.get("intro"):
-            T_START = -info["intro"]            # 过渡时长以播放页为准（2026-11-09 起 7 秒）
+        info = json.loads(evaluate(ws, "JSON.stringify({clipEnd: SCORE.clipEnd || null, renderEnd: SCORE.renderEnd || null, audio: SCORE.audio || null})"))
         # 谱面覆盖终点与播放器停止点是两件事：
         #   renderEnd  数据端算出的谱面覆盖终点（推荐）
         #   clipEnd    播放器停止点，只给播放页用，故意少一个小节
@@ -240,21 +251,8 @@ def main() -> None:
     finally:
         proc.kill()
 
-    # 合成：画面帧 + 录音（音频是主时钟：片段 t 对应音轨 offset + t 秒，视频时刻 = t - T_START）
-    dur = n / FPS
-    cmd = ["ffmpeg", "-hide_banner", "-y", "-framerate", str(FPS), "-i", str(FRAMES / f"%05d.{ext}")]
-    if audio:
-        lead = -T_START - audio["offset"]          # 音轨第 0 秒应放在视频的第几秒；负数表示要从音轨中间开始
-        ss, delay = max(0.0, -lead), max(0.0, lead)
-        cmd += ["-ss", f"{ss:.3f}", "-i", str(ROOT.parent / audio["file"])]
-        cmd += ["-map", "0:v", "-map", "1:a", "-af",
-                f"adelay={int(delay * 1000)}:all=1,afade=t=in:st={delay:.3f}:d=0.8,afade=t=out:st={dur - 1.5:.3f}:d=1.5",
-                "-c:a", "aac", "-b:a", "256k"]
-        print(f"加入录音：{audio['file']}，音轨第 {ss:.2f} 秒对应视频第 {delay:.2f} 秒")
-    cmd += ["-t", f"{dur:.3f}", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart", str(OUT_MP4)]
-    subprocess.run(cmd, check=True)
-    print("已输出", OUT_MP4)
+    # 合成已移出本脚本：唯一正式入口是 pipeline/DancingNotes/scripts/mux.py
+    print(f"帧目录：{FRAMES}（{n} 帧）。合成请使用 scripts/mux.py。")
 
 
 if __name__ == "__main__":

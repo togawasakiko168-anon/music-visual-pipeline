@@ -54,6 +54,7 @@ import {
   stateAt,
   type Activation,
 } from './performance';
+import {frameToAudioSec} from './timeAxis';
 
 const S = SCORE_SCALE;
 
@@ -447,7 +448,7 @@ const Performer: React.FC<{
 const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
-  const t = (frame - INTRO_FRAMES) / fps;
+  const t = frameToAudioSec(frame, {fps, introFrames: INTRO_FRAMES});
   const state = useThree();
   const store = useStore();
   const {camera, gl, scene, size} = state;

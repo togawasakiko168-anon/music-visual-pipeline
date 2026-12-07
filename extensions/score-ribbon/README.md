@@ -16,7 +16,7 @@
 |---|---|
 | 浏览器 | Edge（默认路径 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`），可用环境变量 `SCORE_RIBBON_BROWSER` 指向别的 Chromium |
 | Python | 3.10+，**只用标准库**（WebSocket 直连 CDP，不需要 Playwright/Node） |
-| 输入数据 | `build/data.js`（`window.SCORE`），由 `score-sync-guide` 的 `build_score.py` 产出。**本扩展不含排谱与对齐流水线** |
+| 输入数据 | `build/data.js`（`window.SCORE`），由本仓库的 `build_data.py` 从 `pipeline/DancingNotes/src/render-data.json` 生成（时间口径 `audioSec`）。**本扩展不含排谱与对齐流水线**；上游 `score-sync-guide` 的 `build_score.py` 是独立历史工具，不再作为本项目正式谱带入口 |
 
 > 为什么不自带排谱：排谱/对齐属于上游，自带一份会立刻产生版本漂移。这里只消费它产出的 `data.js`。
 
@@ -73,17 +73,20 @@ python render_frames.py --page ribbon.html --data build/data.js `
 
 ## 4. 与主项目合成
 
-合成由主项目的唯一入口 `pipeline/DancingNotes/scripts/mux.py` 完成。**不要在别处手写 ffmpeg 合成命令**。
+最终成片统一走主项目的唯一正式入口 `render_final.py`：它先跑 prepare/verify 门禁，再调用 `mux.py` 合成。**不要在别处手写 ffmpeg 合成命令，也不要单独调 `mux.py` 出正式成片。**
 
 ```powershell
-# MASTER  主项目三维母版（--muted）
-# FRAMES  本扩展产出的透明序列目录
-# AUDIO   原始录音
-python ..\..\pipeline\DancingNotes\scripts\mux.py `
-  --video MASTER --frames FRAMES --audio AUDIO --out out_with_ribbon.mp4
+# 先按第 3 节生成 frames/ 目录
+cd ..\..\pipeline\DancingNotes
+python scripts/render_final.py `
+  --events EVENTS.json --mapc output/calibration/mapc.json `
+  --audio AUDIO.wav --frames ..\..\extensions\score-ribbon\frames `
+  --out out_with_ribbon.mp4
 ```
 
-下面三件事由 `mux.py` 自动处理，**不需要手填**：
+`--frames` 只叠加已生成的帧，不负责生成谱带；谱带数据与帧序列必须先由 `build_data.py` 和 `render_frames.py` 准备好。
+
+下面三件事由 `render_final.py` 内部的 `mux.py` 自动处理，**不需要手填**：
 
 | 事项 | 处理方式 |
 |---|---|

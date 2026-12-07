@@ -44,18 +44,31 @@ DancingNotes is a 3D music score stage engine built with Remotion and Three.js, 
 
 ```
 npm install
-npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle --concurrency=2
+python scripts/render_final.py --events <迁移后的规范事件.json> --mapc output/calibration/mapc.json --audio "<录音>" --out out.mp4
 ```
 
 渲染结果是完整的三维音符舞台母版。
 
 ### C. 想要完整成片：叠加可选谱带
 
-主流程交付的是三维母版（`--muted`）。要得到「三维舞台 + 顶部谱带」的成片，用可选扩展：
+主流程交付的是三维母版（`--muted`）。要得到「三维舞台 + 顶部谱带」的成片，用可选扩展。以下命令都在 `pipeline/DancingNotes/` 下执行，顺序固定：
 
-1. 读 [extensions/score-ribbon/README.md](extensions/score-ribbon/README.md)
-2. 渲染透明谱带序列（依赖上游排谱产出的 `data.js`）
-3. 用 `pipeline/DancingNotes/scripts/mux.py` 合成（唯一正式入口）：音频延迟由 `settings.json` 的 `introFrames / fps` 自动推导，谱带帧与母版逐帧对齐，不手填任何延迟或时长
+1. **先跑一次数据准备**，生成 `src/render-data.json`（谱带的 `data.js` 依赖它；`render_final.py` 之后还会再跑一次做正式门禁，不降低安全要求）：
+
+```
+python scripts/prepare_render_data.py --events <规范事件.json> --mapc output/calibration/mapc.json --audio "<录音>.wav"
+```
+
+2. **生成谱带数据**：`python ../../extensions/score-ribbon/build_data.py`，产出 `extensions/score-ribbon/build/data.js`（读 `src/render-data.json`，时间口径为 `audioSec`）
+3. **渲染透明谱带序列**：见 [extensions/score-ribbon/README.md](extensions/score-ribbon/README.md) 第 3 节，产出 `frames/00000.png …`
+4. **交给唯一正式入口叠加并合成**：
+
+```
+python scripts/render_final.py --events <规范事件.json> --mapc output/calibration/mapc.json `
+  --audio "<录音>" --frames ..\..\extensions\score-ribbon\frames --out out.mp4
+```
+
+`render_final.py --frames` 只把**已经生成**的帧叠加进最终合成，不生成谱带；第 1–3 步必须先完成。音频延迟由 `settings.json` 的 `introFrames / fps` 自动推导，谱带帧与母版逐帧对齐，不手填任何延迟或时长。不要绕开入口单独调用 `mux.py`。
 
 谱带是可选项；不装它，项目本身就是完整的三维舞台。
 
@@ -298,7 +311,7 @@ pipeline/docs/
 ```
 cd pipeline/DancingNotes
 npm install
-npx remotion render src/index.ts MusicScoreVisualizer out.mp4 --muted --gl=angle --concurrency=2
+python scripts/render_final.py --events <迁移后的规范事件.json> --mapc output/calibration/mapc.json --audio "<录音>" --out out.mp4
 ```
 
 渲染参数与实测耗时见上文「实测数据」。

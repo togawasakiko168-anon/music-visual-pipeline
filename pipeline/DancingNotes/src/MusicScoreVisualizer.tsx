@@ -18,12 +18,11 @@ import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {BokehPass} from 'three/examples/jsm/postprocessing/BokehPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
-import rawData from './score-data.json';
+import {scoreData as rawScore} from './loadRenderData';
 import type {ScoreData} from './types';
 import {STYLE, SCORE_SCALE, NOTE_RING, PERFORMER, TRAIL, CAMERA, POST, LIGHTING, SCENE, ACCENT, SCORE, RENDER} from './config';
 import {cameraTrack} from './camera';
 import {voiceColor} from './voiceColors';
-const rawScore: ScoreData = rawData;
 
 /**
  * Drop exact duplicate note events (identical staff, voice, pitch and time).
@@ -516,7 +515,8 @@ const Scene: React.FC<{texture: THREE.Texture}> = ({texture}) => {
   );
   return (
     <>
-      <color attach="background" args={[SCENE.background]} />\n      <fog attach="fog" args={[SCENE.background, SCENE.fog.near, SCENE.fog.far]} />
+      <color attach="background" args={[SCENE.background]} />
+      <fog attach="fog" args={[SCENE.background, SCENE.fog.near, SCENE.fog.far]} />
       <hemisphereLight args={[LIGHTING.hemisphere.sky, LIGHTING.hemisphere.ground, LIGHTING.hemisphere.intensity]} />
       {/* Restore readable paper while preserving the dark palette and emissive contrast. */}
       <ambientLight intensity={STYLE.ambient} />

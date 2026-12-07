@@ -3,9 +3,8 @@
 数据契约（见本目录 README 第 2 节）：
     window.SCORE = { svg, timemap:[{on:[],off:[],qstamp,tstamp}], clipEnd, renderEnd }
 
-时间口径：tstamp 用**音乐绝对时间**（秒 × 1000），与 DancingNotes 的
-score-data.json 一致（首音 0.4818s，不减 t0）。因此叠加到母版时，
-谱带帧要整体延后 5/60 秒（母版帧 0 = 音乐 −5/60 s）。
+时间口径：tstamp 用**音频域 audioSec**（秒 × 1000），来自 prepare_render_data.py 生成的
+render-data.json；与三维事件、camera 同一 mapC 结果。母版帧 0 = audioSec −5/60 s。
 """
 import json, pathlib, sys
 
@@ -13,12 +12,12 @@ ROOT = pathlib.Path(__file__).resolve().parent          # extensions/score-ribbo
 PIPE = ROOT.parents[1] / "pipeline" / "DancingNotes"    # pipeline/DancingNotes
 
 svg_path = PIPE / "output" / "engraved_line" / "page-1.svg"
-data_path = PIPE / "src" / "score-data.json"
+data_path = PIPE / "src" / "render-data.json"
 out = ROOT / "build" / "data.js"
 
 svg = svg_path.read_text(encoding="utf-8")
 d = json.load(open(data_path, encoding="utf-8"))
-ev = d["activations"]
+ev = d["events"]
 
 # 同一时刻的起音/收尾各自聚合成一条 timemap 事件
 def key(t):
@@ -26,15 +25,15 @@ def key(t):
 
 on, off = {}, {}
 for e in ev:
-    on.setdefault(key(e["time"]), []).append(e["scoreId"])
-    off.setdefault(key(e["time"] + e["duration"]), []).append(e["scoreId"])
+    on.setdefault(key(e["audioSec"]), []).append(e["scoreId"])
+    off.setdefault(key(e["audioSec"] + (e.get("durationAudioSec") or 0.0)), []).append(e["scoreId"])
 
 stamps = sorted(set(on) | set(off))
 timemap = [{"on": on.get(ts, []), "off": off.get(ts, []), "qstamp": i, "tstamp": ts}
            for i, ts in enumerate(stamps)]
 
-clip_end = round(max(e["time"] + e["duration"] for e in ev), 3)
-render_end = round(d["musicDuration"], 3)      # 谱带渲染到成片长度；末音之后只是保持
+clip_end = round(max(e["audioSec"] + (e.get("durationAudioSec") or 0.0) for e in ev), 3)
+render_end = round(d["audio"]["durationSec"], 3)      # 谱带渲染到成片长度；末音之后只是保持
 if render_end < clip_end:
     render_end = clip_end
 

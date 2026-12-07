@@ -247,6 +247,73 @@ def c12() -> None:
         assert document.get("mapC") is None
 
 
+@case("C13", "证据增量：thresholds / splitIds / inputs 可机验")
+def c13() -> None:
+    perf, onsets = synth(n=600, seed=5)
+    ids = [f"x{index}" for index in range(len(perf))]
+    result = calib.calibrate_from_peaks(perf, onsets, event_ids=ids)
+    calib.build_provenance(
+        result["mapC"], audio_sha="a" * 64, events_sha="b" * 64,
+        event_count=len(ids), capabilities=calib.CAPABILITIES,
+    )
+    evidence = result["mapC"]["evidence"]
+    assert evidence["evidenceVersion"] == "1.1"
+    assert evidence["thresholds"] == {
+        "coverageMin": 0.90,
+        "minAnchors": 200,
+        "residualP95MaxSec": 0.030,
+        "validationResidualP95MaxSec": 0.030,
+        "slopeAcceptedRange": [0.95, 1.05],
+        "maxSegments": 8,
+    }
+    split = evidence["splitIds"]
+    sets = {name: set(split[name]) for name in ("fit", "valA", "valB")}
+    for name in ("fit", "valA", "valB"):
+        assert len(split[name]) == len(sets[name]), f"{name} has duplicate id"
+    assert not (sets["fit"] & sets["valA"])
+    assert not (sets["fit"] & sets["valB"])
+    assert not (sets["valA"] & sets["valB"])
+    assert sets["fit"] | sets["valA"] | sets["valB"] == set(ids)
+    assert result["mapC"]["evidence"]["inputs"]["audioSha256"] == "a" * 64
+    assert result["mapC"]["evidence"]["inputs"]["eventsSha256"] == "b" * 64
+
+
+@case("C14", "event_ids 长度不符 / 非法 SHA 拒绝")
+def c14() -> None:
+    perf, onsets = synth(n=700, seed=6)
+    try:
+        calib.calibrate_from_peaks(perf, onsets, event_ids=[f"x{i}" for i in range(10)])
+    except calib.CalibrationError as exc:
+        assert exc.code == "EVIDENCE_INVALID", exc.code
+    else:
+        raise AssertionError("event_ids 长度不符未拒绝")
+    result = calib.calibrate_from_peaks(
+        perf, onsets, event_ids=[f"x{i}" for i in range(len(perf))]
+    )
+    try:
+        calib.build_provenance(
+            result["mapC"], audio_sha="zz", events_sha="a" * 64,
+            event_count=len(perf), capabilities=calib.CAPABILITIES,
+        )
+    except calib.CalibrationError as exc:
+        assert exc.code == "EVIDENCE_INVALID", exc.code
+    else:
+        raise AssertionError("非法 SHA 未拒绝")
+
+
+@case("C15", "重复 eventId 拒绝")
+def c15() -> None:
+    perf, onsets = synth(n=700, seed=7)
+    ids = [f"x{i}" for i in range(len(perf))]
+    ids[1] = ids[0]
+    try:
+        calib.calibrate_from_peaks(perf, onsets, event_ids=ids)
+    except calib.CalibrationError as exc:
+        assert exc.code == "EVIDENCE_INVALID", exc.code
+    else:
+        raise AssertionError("重复 eventId 未拒绝")
+
+
 def main() -> int:
     setup()
     rows = []
@@ -263,7 +330,7 @@ def main() -> int:
         print(f"{cid:<4} {'PASS' if ok else 'FAIL'}  {desc}" + ("" if ok else f"\n       -> {detail}"))
     failed = [row for row in rows if not row[2]]
     print("-" * 72)
-    print(f"C1-C12: {12 - len(failed)}/12 PASS; 失败 {len(failed)}")
+    print(f"C1-C{len(CASES)}: {len(CASES) - len(failed)}/{len(CASES)} PASS; 失败 {len(failed)}")
     if STATE.get("real_code") is not None:
         print(f"真实数据: exit={STATE['real_code']} {STATE['real_payload']}")
     return 1 if failed else 0

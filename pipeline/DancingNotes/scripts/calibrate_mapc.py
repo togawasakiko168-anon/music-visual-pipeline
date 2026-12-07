@@ -56,6 +56,7 @@ REJECT_CODES = {
     "MAP_SLOPE_OUT_OF_CAPABILITY",
     "VALIDATION_FAILED",
     "UNSOLVABLE_MAP",
+    "EVIDENCE_INVALID",
 }
 
 
@@ -368,7 +369,8 @@ def map_apply(mapping: dict, perf: np.ndarray) -> np.ndarray:
     return eval_piecewise(perf, knots, values)
 
 
-def calibrate_from_peaks(perf: np.ndarray, onsets: np.ndarray, caps: dict | None = None) -> dict:
+def calibrate_from_peaks(perf: np.ndarray, onsets: np.ndarray, caps: dict | None = None,
+                        event_ids: list[str] | None = None) -> dict:
     capabilities = dict(CAPABILITIES if caps is None else caps)
     perf = np.asarray(perf, dtype=float)
     onsets = np.asarray(onsets, dtype=float)
@@ -538,6 +540,22 @@ def calibrate_from_peaks(perf: np.ndarray, onsets: np.ndarray, caps: dict | None
     val_a = evaluate(val_a_mask)
     val_b = evaluate(val_b_mask)
 
+    # 证据用真实事件 ID 记录三个集合；只用于独立检查互斥性，不参与拟合/验证
+    split_ids = None
+    if event_ids is not None:
+        ids = list(event_ids)
+        if len(ids) != len(perf):
+            raise CalibrationError("EVIDENCE_INVALID", "event_ids length mismatch")
+        if any(not isinstance(value, str) or not value for value in ids):
+            raise CalibrationError("EVIDENCE_INVALID", "eventId must be non-empty string")
+        if len(set(ids)) != len(ids):
+            raise CalibrationError("EVIDENCE_INVALID", "duplicate eventId in calibration input")
+        split_ids = {
+            "fit": [ids[index] for index in np.where(fit_mask)[0].tolist()],
+            "valA": [ids[index] for index in np.where(val_a_mask)[0].tolist()],
+            "valB": [ids[index] for index in np.where(val_b_mask)[0].tolist()],
+        }
+
     verified = True
     reasons = []
     if fit_coverage < capabilities["coverageMin"]:
@@ -600,6 +618,8 @@ def calibrate_from_peaks(perf: np.ndarray, onsets: np.ndarray, caps: dict | None
                           for key, value in val_b.items()},
                 },
                 "split": "fit=front80-even2s, valA=front80-odd2s, valB=tail20-isolated",
+                "splitIds": split_ids,
+                "evidenceVersion": "1.1",
                 "modelSelection": piece_note,
                 "c0": {key: round(value, 6) if isinstance(value, float) else value
                        for key, value in c0.items()},
@@ -628,8 +648,52 @@ def load_events(path: Path) -> tuple[np.ndarray, list[str], str]:
     raise CalibrationError("NO_PERFORMANCE_SOURCE", "no performanceSec/time events")
 
 
+def _is_sha256_hex(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(char in "0123456789abcdefABCDEF" for char in value)
+    )
+
+
+def build_provenance(map_c: dict, *, audio_sha: str, events_sha: str, event_count: int,
+                     capabilities: dict) -> dict:
+    """把实际输入与阈值写进证据（纯增量，不改变映射或判定）。"""
+    if not _is_sha256_hex(audio_sha) or not _is_sha256_hex(events_sha):
+        raise CalibrationError("EVIDENCE_INVALID", "audio/events sha must be 64-char hex")
+    if isinstance(event_count, bool) or not isinstance(event_count, int) or event_count <= 0:
+        raise CalibrationError("EVIDENCE_INVALID", "event_count must be a positive integer")
+    evidence = map_c.setdefault("evidence", {})
+    evidence["inputs"] = {
+        "audioSha256": audio_sha,
+        "eventsSha256": events_sha,
+        "eventCount": int(event_count),
+    }
+    evidence["thresholds"] = {
+        "coverageMin": capabilities["coverageMin"],
+        "minAnchors": capabilities["minAnchors"],
+        "residualP95MaxSec": capabilities["residualP95MaxSec"],
+        "validationResidualP95MaxSec": capabilities["validationResidualP95MaxSec"],
+        "slopeAcceptedRange": list(capabilities["slopeAcceptedRange"]),
+        "maxSegments": capabilities["maxSegments"],
+    }
+    return map_c
+
+
 def calibrate_audio(audio_path: Path, event_times: np.ndarray, caps: dict | None = None,
-                    expected_audio_sha: str | None = None) -> tuple[dict, dict]:
+                    expected_audio_sha: str | None = None,
+                    event_ids: list[str] | None = None,
+                    events_sha256: str | None = None) -> tuple[dict, dict]:
+    if event_ids is None or events_sha256 is None:
+        raise CalibrationError(
+            "EVIDENCE_INVALID", "event_ids and events_sha256 are required for formal evidence"
+        )
+    if len(event_ids) != len(event_times):
+        raise CalibrationError("EVIDENCE_INVALID", "event_ids length != event_times length")
+    if any(not isinstance(value, str) or not value for value in event_ids):
+        raise CalibrationError("EVIDENCE_INVALID", "eventId must be non-empty string")
+    if len(set(event_ids)) != len(event_ids):
+        raise CalibrationError("EVIDENCE_INVALID", "duplicate eventId in calibration input")
     audio_sha = sha256_file(audio_path)
     if expected_audio_sha and audio_sha.lower() != expected_audio_sha.lower():
         raise CalibrationError(
@@ -646,10 +710,17 @@ def calibrate_audio(audio_path: Path, event_times: np.ndarray, caps: dict | None
         "sampleRate": sample_rate,
     }
     try:
-        result = calibrate_from_peaks(event_times, onsets, caps)
+        result = calibrate_from_peaks(event_times, onsets, caps, event_ids=event_ids)
     except CalibrationError as exc:
         exc.diagnostics = diagnostics  # 拒绝时也保留输入质量指标
         raise
+    build_provenance(
+        result["mapC"],
+        audio_sha=audio_sha,
+        events_sha=events_sha256,
+        event_count=len(event_times),
+        capabilities=caps if caps is not None else CAPABILITIES,
+    )
     return result, diagnostics
 
 
@@ -674,7 +745,12 @@ def main(argv: list[str] | None = None) -> int:
             raise CalibrationError("AUDIO_UNRESOLVED", f"audio not found: {audio_path}")
         event_times, event_ids, event_source = load_events(events_path)
         result, diagnostics = calibrate_audio(
-            audio_path, event_times, CAPABILITIES, args.audio_sha256
+            audio_path,
+            event_times,
+            CAPABILITIES,
+            args.audio_sha256,
+            event_ids=event_ids,
+            events_sha256=sha256_file(events_path),
         )
     except CalibrationError as exc:
         out_path = Path(args.out)

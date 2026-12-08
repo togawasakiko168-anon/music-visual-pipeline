@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 
 HOP = 0.010  # onset 包络 10 ms 栅格
-CALIBRATOR_VERSION = "calib-1.0.0"
+CALIBRATOR_VERSION = "calib-1.1.0"
 SCHEMA_VERSION = "p2-v1.3"
 
 CAPABILITIES = {
@@ -240,6 +240,170 @@ def coarse_align(perf: np.ndarray, onsets: np.ndarray, window: float) -> tuple[f
     return a, b, {"offsetPeakRatio": ratio, "initialPeakScore": peak}
 
 
+def pitch_group_observations(
+    perf: np.ndarray,
+    pitches: np.ndarray,
+    mono: np.ndarray,
+    sample_rate: int,
+    onsets: np.ndarray,
+    capabilities: dict,
+) -> tuple[np.ndarray, tuple[float, float, dict], dict]:
+    """Build ordered, pitch-conditioned onset observations; fit only on fit groups."""
+    perf = np.asarray(perf, dtype=float)
+    pitches = np.asarray(pitches, dtype=int)
+    if len(perf) != len(pitches) or np.any(pitches < 0) or np.any(pitches > 127):
+        raise CalibrationError("NO_PERFORMANCE_SOURCE", "invalid or missing MIDI pitches")
+    fit_mask, val_a_mask, val_b_mask = split_events(perf)
+    split_code = np.where(fit_mask, 0, np.where(val_a_mask, 1, 2))
+
+    # Notes within 10 ms can share a physical attack. Never merge across split boundaries.
+    group_id = np.full(len(perf), -1, dtype=int)
+    members: list[list[int]] = []
+    for index in np.argsort(perf, kind="stable"):
+        index = int(index)
+        if (
+            not members
+            or split_code[index] != split_code[members[-1][-1]]
+            or perf[index] - perf[members[-1][0]] > 0.010
+        ):
+            members.append([index])
+        else:
+            members[-1].append(index)
+        group_id[index] = len(members) - 1
+    group_times = np.array([float(np.median(perf[group])) for group in members])
+    group_pitches = [np.unique(pitches[group]) for group in members]
+    group_splits = np.array([split_code[group[0]] for group in members])
+
+    target_sr = 16000
+    factor = max(1, sample_rate // target_sr)
+    usable = (len(mono) // factor) * factor
+    x = mono[:usable].reshape(-1, factor).mean(axis=1)
+    effective_sr = sample_rate / factor
+    frame, hop, nfft = 1024, 80, 2048
+    if len(x) <= frame:
+        raise CalibrationError("AUDIO_UNRESOLVED", "audio too short for pitch onset analysis")
+    windows = np.lib.stride_tricks.sliding_window_view(x, frame)[::hop]
+    spectrum = np.fft.rfft(windows * np.hanning(frame), n=nfft, axis=1)
+    magnitude = np.log1p(np.abs(spectrum))
+    flux = np.maximum(0.0, np.diff(magnitude, axis=0))
+    activation = np.zeros((len(flux), 128), dtype=np.float32)
+    bin_hz = effective_sr / nfft
+    for pitch in np.unique(pitches):
+        f0 = 440.0 * (2 ** ((int(pitch) - 69) / 12))
+        for harmonic in range(1, 9):
+            center = int(round(f0 * harmonic / bin_hz))
+            if center >= flux.shape[1] - 1:
+                break
+            band = flux[:, max(0, center - 1):center + 2].max(axis=1)
+            activation[:, pitch] += (band / harmonic).astype(np.float32)
+    if len(activation) > 2:
+        activation[1:-1] = (activation[:-2] + activation[1:-1] + activation[2:]) / 3.0
+    times = (np.arange(len(activation)) + 1) * hop / effective_sr
+
+    # Scale pitch activations using fit events only.
+    init_a, init_b, init_diag = coarse_align(
+        perf[fit_mask], onsets, float(capabilities["onsetSearchWindowSec"])
+    )
+    scales = np.ones(128, dtype=np.float32)
+    fit_indices = np.flatnonzero(fit_mask)
+    for pitch in np.unique(pitches[fit_mask]):
+        values = []
+        for index in fit_indices[pitches[fit_indices] == pitch]:
+            target = init_a * perf[index] + init_b
+            left = int(np.searchsorted(times, target - 0.12))
+            right = int(np.searchsorted(times, target + 0.12, side="right"))
+            if right > left:
+                values.append(float(activation[left:right, pitch].max()))
+        if values:
+            scales[pitch] = max(float(np.percentile(values, 50)), 1e-7)
+
+    def group_curve(group_index: int) -> np.ndarray:
+        return sum(
+            (activation[:, pitch] / scales[pitch] for pitch in group_pitches[group_index]),
+            np.zeros(len(times), dtype=np.float32),
+        )
+
+    def ordered_peaks(group_indices: np.ndarray, targets: np.ndarray, radius: float) -> np.ndarray:
+        candidate_times, candidate_costs, backrefs = [], [], []
+        previous_times = previous_costs = None
+        for group_index, target in zip(group_indices, targets):
+            curve = group_curve(int(group_index))
+            left = int(np.searchsorted(times, target - radius))
+            right = int(np.searchsorted(times, target + radius, side="right"))
+            if right - left < 3:
+                raise CalibrationError("ALIGN_LOW_CONFIDENCE", "pitch search window is empty")
+            local = curve[left:right]
+            peaks = np.flatnonzero(
+                (local[1:-1] >= local[:-2]) & (local[1:-1] > local[2:])
+            ) + 1
+            if not len(peaks):
+                peaks = np.array([int(np.argmax(local))])
+            choices = times[left + peaks]
+            strengths = curve[left + peaks]
+            max_strength = max(float(strengths.max()), 1e-12)
+            costs = ((choices - target) / 0.030) ** 2 - 0.02 * np.log(
+                np.maximum(strengths, 1e-12) / max_strength
+            )
+            if previous_times is None:
+                back = np.full(len(choices), -1, dtype=int)
+                total = costs
+            else:
+                prefix_cost = np.minimum.accumulate(previous_costs)
+                prefix_arg = np.empty(len(previous_costs), dtype=int)
+                best = 0
+                for candidate_index in range(len(previous_costs)):
+                    if previous_costs[candidate_index] < previous_costs[best]:
+                        best = candidate_index
+                    prefix_arg[candidate_index] = best
+                limits = np.searchsorted(previous_times, choices, side="right") - 1
+                back = np.full(len(choices), -1, dtype=int)
+                valid = limits >= 0
+                back[valid] = prefix_arg[limits[valid]]
+                total = np.full(len(choices), np.inf)
+                total[valid] = costs[valid] + prefix_cost[limits[valid]]
+            candidate_times.append(choices)
+            candidate_costs.append(costs)
+            backrefs.append(back)
+            previous_times, previous_costs = choices, total
+        if not candidate_times:
+            return np.zeros(0)
+        current = int(np.argmin(previous_costs))
+        selected = np.empty(len(candidate_times))
+        for group_index in range(len(candidate_times) - 1, -1, -1):
+            selected[group_index] = candidate_times[group_index][current]
+            if group_index:
+                current = int(backrefs[group_index][current])
+                if current < 0:
+                    raise CalibrationError("ALIGN_LOW_CONFIDENCE", "no ordered pitch-onset path")
+        return selected
+
+    fit_groups = np.flatnonzero(group_splits == 0)
+    a, b = init_a, init_b
+    for _ in range(4):
+        observed = ordered_peaks(fit_groups, a * group_times[fit_groups] + b, 0.16)
+        a, b = robust_affine(group_times[fit_groups], observed)
+
+    observations = np.full(len(group_times), np.nan)
+    for split in (0, 1, 2):
+        group_indices = np.flatnonzero(group_splits == split)
+        observations[group_indices] = ordered_peaks(
+            group_indices, a * group_times[group_indices] + b,
+            float(capabilities["onsetSearchWindowSec"]),
+        )
+    if not np.isfinite(observations).all() or np.any(np.diff(observations) < 0):
+        inversions = int(np.sum(np.diff(observations) < 0))
+        raise CalibrationError(
+            "ALIGN_LOW_CONFIDENCE", f"pitch-onset assignments missing or non-monotone ({inversions})"
+        )
+    diagnostics = {
+        "pitchGroupCount": int(len(group_times)),
+        "pitchGroupingWindowSec": 0.010,
+        "pitchFeatureHopSec": round(float(hop / effective_sr), 6),
+        "pitchAlignment": "fit-only affine; split-wise monotone harmonic-flux groups",
+    }
+    return observations, (a, b, init_diag), diagnostics
+
+
 def split_events(perf: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """前 80% 偶数块拟合 / 奇数块验证 A；末尾 20% 验证 B。返回布尔掩码。"""
     p_max = float(perf.max())
@@ -370,7 +534,8 @@ def map_apply(mapping: dict, perf: np.ndarray) -> np.ndarray:
 
 
 def calibrate_from_peaks(perf: np.ndarray, onsets: np.ndarray, caps: dict | None = None,
-                        event_ids: list[str] | None = None) -> dict:
+                        event_ids: list[str] | None = None,
+                        initial_fit: tuple[float, float, dict] | None = None) -> dict:
     capabilities = dict(CAPABILITIES if caps is None else caps)
     perf = np.asarray(perf, dtype=float)
     onsets = np.asarray(onsets, dtype=float)
@@ -383,7 +548,10 @@ def calibrate_from_peaks(perf: np.ndarray, onsets: np.ndarray, caps: dict | None
     fit_mask, val_a_mask, val_b_mask = split_events(perf)
 
     # ---- 粗对齐只用拟合集，验证集不参与
-    a, b, c0 = coarse_align(perf[fit_mask], onsets, window)
+    if initial_fit is None:
+        a, b, c0 = coarse_align(perf[fit_mask], onsets, window)
+    else:
+        a, b, c0 = initial_fit
 
     ok_all, dist_all, _ = match_events(perf, onsets, a, b, window)
     p_min, p_max = float(perf.min()), float(perf.max())
@@ -648,6 +816,27 @@ def load_events(path: Path) -> tuple[np.ndarray, list[str], str]:
     raise CalibrationError("NO_PERFORMANCE_SOURCE", "no performanceSec/time events")
 
 
+def load_event_pitches(path: Path) -> np.ndarray | None:
+    """Read MIDI pitches from the same event source used for performance times."""
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    events = doc.get("events")
+    if not isinstance(events, list) or not events or "performanceSec" not in events[0]:
+        events = doc.get("activations")
+    if not isinstance(events, list) or not events:
+        return None
+    if "pitch" not in events[0]:
+        if any(isinstance(event, dict) and "pitch" in event for event in events):
+            raise CalibrationError("NO_PERFORMANCE_SOURCE", "pitch is missing from some events")
+        return None
+    pitches = []
+    for index, event in enumerate(events):
+        pitch = event.get("pitch") if isinstance(event, dict) else None
+        if isinstance(pitch, bool) or not isinstance(pitch, int) or not 0 <= pitch <= 127:
+            raise CalibrationError("NO_PERFORMANCE_SOURCE", f"invalid pitch at event {index}")
+        pitches.append(pitch)
+    return np.asarray(pitches, dtype=int)
+
+
 def _is_sha256_hex(value: object) -> bool:
     return (
         isinstance(value, str)
@@ -683,7 +872,8 @@ def build_provenance(map_c: dict, *, audio_sha: str, events_sha: str, event_coun
 def calibrate_audio(audio_path: Path, event_times: np.ndarray, caps: dict | None = None,
                     expected_audio_sha: str | None = None,
                     event_ids: list[str] | None = None,
-                    events_sha256: str | None = None) -> tuple[dict, dict]:
+                    events_sha256: str | None = None,
+                    event_pitches: np.ndarray | None = None) -> tuple[dict, dict]:
     if event_ids is None or events_sha256 is None:
         raise CalibrationError(
             "EVIDENCE_INVALID", "event_ids and events_sha256 are required for formal evidence"
@@ -710,7 +900,18 @@ def calibrate_audio(audio_path: Path, event_times: np.ndarray, caps: dict | None
         "sampleRate": sample_rate,
     }
     try:
-        result = calibrate_from_peaks(event_times, onsets, caps, event_ids=event_ids)
+        if event_pitches is None:
+            result = calibrate_from_peaks(event_times, onsets, caps, event_ids=event_ids)
+        else:
+            pitch_onsets, initial_fit, pitch_diagnostics = pitch_group_observations(
+                event_times, event_pitches, mono, sample_rate, onsets,
+                caps if caps is not None else CAPABILITIES,
+            )
+            diagnostics.update(pitch_diagnostics)
+            diagnostics["alignmentOnsetCount"] = int(len(pitch_onsets))
+            result = calibrate_from_peaks(
+                event_times, pitch_onsets, caps, event_ids=event_ids, initial_fit=initial_fit
+            )
     except CalibrationError as exc:
         exc.diagnostics = diagnostics  # 拒绝时也保留输入质量指标
         raise
@@ -744,6 +945,7 @@ def main(argv: list[str] | None = None) -> int:
         if not audio_path.is_file():
             raise CalibrationError("AUDIO_UNRESOLVED", f"audio not found: {audio_path}")
         event_times, event_ids, event_source = load_events(events_path)
+        event_pitches = load_event_pitches(events_path)
         result, diagnostics = calibrate_audio(
             audio_path,
             event_times,
@@ -751,6 +953,7 @@ def main(argv: list[str] | None = None) -> int:
             args.audio_sha256,
             event_ids=event_ids,
             events_sha256=sha256_file(events_path),
+            event_pitches=event_pitches,
         )
     except CalibrationError as exc:
         out_path = Path(args.out)

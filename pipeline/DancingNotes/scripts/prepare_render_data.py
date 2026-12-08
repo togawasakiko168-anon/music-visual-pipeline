@@ -85,7 +85,7 @@ def exact_positive_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
-SUPPORTED_CALIBRATORS = {"calib-1.0.0"}
+SUPPORTED_CALIBRATORS = {"calib-1.0.0", "calib-1.1.0"}
 MIN_ANCHORS = 200
 
 
@@ -202,6 +202,61 @@ def map_apply(map_c: dict, perf: float) -> float:
             return float(segments[index]["a"]) * perf + float(segments[index]["b"])
     last = segments[-1]
     return float(last["a"]) * perf + float(last["b"])
+
+
+def map_inverse(map_c: dict, audio_sec: float) -> float:
+    segments = map_c["segments"]
+    if map_c["type"] == "affine":
+        segment = segments[0]
+        return (audio_sec - float(segment["b"])) / float(segment["a"])
+    for index, segment in enumerate(segments):
+        start = float(segment["a"]) * float(segment["p0"]) + float(segment["b"])
+        if index + 1 == len(segments):
+            return (audio_sec - float(segment["b"])) / float(segment["a"])
+        next_segment = segments[index + 1]
+        end_p = float(next_segment["p0"])
+        end = float(segment["a"]) * end_p + float(segment["b"])
+        if start <= audio_sec <= end:
+            return (audio_sec - float(segment["b"])) / float(segment["a"])
+    first = segments[0]
+    return (audio_sec - float(first["b"])) / float(first["a"])
+
+
+def camera_value_at(points: list[dict], performance_sec: float) -> tuple[float, float]:
+    """Match cameraTrack's clamped monotone cubic interpolation at a score time."""
+    if not points:
+        raise GateError("INPUT_INVALID", "camera keys missing")
+    if len(points) == 1 or performance_sec <= float(points[0]["performanceSec"]):
+        return float(points[0]["x"]), float(points[0]["y"])
+    if performance_sec >= float(points[-1]["performanceSec"]):
+        return float(points[-1]["x"]), float(points[-1]["y"])
+    index = 0
+    while index + 1 < len(points) and float(points[index + 1]["performanceSec"]) <= performance_sec:
+        index += 1
+    left, right = points[index], points[index + 1]
+    t0, t1 = float(left["performanceSec"]), float(right["performanceSec"])
+    h = t1 - t0
+    u = max(0.0, min(1.0, (performance_sec - t0) / h))
+
+    def component(axis: str) -> float:
+        def slope(i: int) -> float:
+            return ((float(points[i + 1][axis]) - float(points[i][axis])) /
+                    (float(points[i + 1]["performanceSec"]) - float(points[i]["performanceSec"])))
+
+        def tangent(i: int) -> float:
+            if i == 0:
+                return slope(0)
+            if i == len(points) - 1:
+                return slope(i - 1)
+            before, after = slope(i - 1), slope(i)
+            return 0.0 if before * after <= 0 else 2.0 * before * after / (before + after)
+
+        y0, y1 = float(left[axis]), float(right[axis])
+        m0, m1 = tangent(index), tangent(index + 1)
+        return ((2*u**3 - 3*u**2 + 1) * y0 + (u**3 - 2*u**2 + u) * h * m0
+                + (-2*u**3 + 3*u**2) * y1 + (u**3 - u**2) * h * m1)
+
+    return component("x"), component("y")
 
 
 def read_wav_info(path: Path) -> dict:
@@ -324,9 +379,15 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
         geometry = event.get("geometry") or {}
         if not finite(geometry.get("x")) or not finite(geometry.get("y")):
             raise GateError("INPUT_INVALID", f"event {event.get('eventId')} geometry invalid")
-        staff = event.get("staff")
-        voice = event.get("voice")
-        system = event.get("system")
+        # The p2 migration envelope keeps legacy score metadata under `source`.
+        # Preserve it for the existing renderer, which groups performers by staff|voice.
+        source = event.get("source")
+        if source is not None and not isinstance(source, dict):
+            raise GateError("INPUT_INVALID", f"event {event.get('eventId')} source invalid")
+        source = source or {}
+        staff = event.get("staff") if event.get("staff") is not None else source.get("staff")
+        voice = event.get("voice") if event.get("voice") is not None else source.get("voice")
+        system = event.get("system") if event.get("system") is not None else source.get("system")
         for label, value in (("staff", staff), ("system", system)):
             if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
                 raise GateError("INPUT_INVALID", f"event {event.get('eventId')} {label} invalid")
@@ -350,8 +411,9 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
             }
         )
 
-    camera_out = []
-    for index, point in enumerate(events_doc.get("camera") or []):
+    camera_source = events_doc.get("camera") or []
+    camera_rows = []
+    for index, point in enumerate(camera_source):
         perf = point.get("performanceSec")
         if not finite(perf):
             raise GateError("INPUT_INVALID", f"camera[{index}].performanceSec invalid")
@@ -362,17 +424,43 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
                 raise GateError("AUDIO_SEC_INCONSISTENT", f"camera[{index}] audioSec is not finite")
             if abs(float(stored) - computed) > TOL:
                 raise GateError("AUDIO_SEC_INCONSISTENT", f"camera[{index}] audioSec mismatch")
-        if computed < 0.0 or computed > audio_duration:
+        if computed > audio_duration:
             raise GateError(
                 "AUDIO_SEC_INCONSISTENT",
                 f"camera[{index}] audioSec {computed} outside [0, {audio_duration}]",
             )
         if not finite(point.get("x")) or not finite(point.get("y")):
             raise GateError("INPUT_INVALID", f"camera[{index}] x/y invalid")
-        camera_out.append(
-            {"performanceSec": float(perf), "audioSec": computed,
-             "x": point.get("x"), "y": point.get("y")}
-        )
+        camera_rows.append({
+            "performanceSec": float(perf), "audioSec": computed,
+            "x": float(point["x"]), "y": float(point["y"]),
+        })
+    if any(right["performanceSec"] < left["performanceSec"]
+           for left, right in zip(camera_rows, camera_rows[1:])):
+        raise GateError("INPUT_INVALID", "camera performanceSec must be non-decreasing")
+    first_visible = next((i for i, point in enumerate(camera_rows) if point["audioSec"] >= 0.0), None)
+    if first_visible is None:
+        if len(camera_rows) != 1:
+            raise GateError("AUDIO_SEC_INCONSISTENT", "camera has no keys inside audio duration")
+        boundary_perf = map_inverse(map_c, 0.0)
+        x0, y0 = camera_value_at(camera_source, boundary_perf)
+        camera_out = [{
+            "performanceSec": boundary_perf, "audioSec": 0.0, "x": x0, "y": y0,
+        }]
+        camera_preroll_trimmed = 1
+    elif first_visible > 0:
+        # Camera is visual state, so discard only its negative-time pre-roll and
+        # preserve the exact Hermite position at the first audible video frame.
+        boundary_perf = map_inverse(map_c, 0.0)
+        x0, y0 = camera_value_at(camera_source, boundary_perf)
+        camera_out = [{
+            "performanceSec": boundary_perf, "audioSec": 0.0, "x": x0, "y": y0,
+        }]
+        camera_out.extend(point for point in camera_rows[first_visible:] if point["audioSec"] > 0.0)
+        camera_preroll_trimmed = first_visible
+    else:
+        camera_out = camera_rows
+        camera_preroll_trimmed = 0
 
     data = {
         "schemaVersion": SCHEMA_VERSION,
@@ -393,6 +481,7 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
             "eventsSha256": events_sha,
             "eventCount": len(events_out),
             "cameraCount": len(camera_out),
+            "cameraPrerollTrimmed": camera_preroll_trimmed,
         },
     }
     return data, audio_info, {"audioSha256": audio_sha, "eventsSha256": events_sha}

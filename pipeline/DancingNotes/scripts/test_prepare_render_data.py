@@ -435,6 +435,46 @@ def p25():
         assert code == 2 and payload.get("code") == "EVIDENCE_INVALID", (label, payload)
 
 
+@case("P26", "仅裁掉音频起点前的 camera 预滚并在 0 秒保留位置")
+def p26():
+    def mutate(events_path, mapc, mapc_path, _audio_path):
+        events = json.loads(events_path.read_text(encoding="utf-8"))
+        events["camera"] = [{"performanceSec": 0.0, "audioSec": None, "x": 0.5, "y": 0.0}]
+        events_path.write_text(json.dumps(events, ensure_ascii=False), encoding="utf-8")
+        mapc["mapC"]["segments"][0]["b"] = -0.1
+        mapc["mapC"]["evidence"]["inputs"]["eventsSha256"] = sha256(events_path)
+        mapc_path.write_text(json.dumps(mapc, ensure_ascii=False), encoding="utf-8")
+
+    (code, payload), data_out, _ = run_case(STATE["tmp"] / "p26", mutate)
+    assert code == 0, payload
+    data = json.loads(data_out.read_text(encoding="utf-8"))
+    assert len(data["camera"]) == 1
+    assert data["camera"][0]["audioSec"] == 0.0
+    assert abs(data["camera"][0]["performanceSec"] - 0.1) < 1e-9
+    assert data["camera"][0]["x"] == 0.5 and data["camera"][0]["y"] == 0.0
+    assert data["provenance"]["cameraPrerollTrimmed"] == 1
+
+
+@case("P27", "迁移事件从 source 保留 staff/voice，供现有声部配色分组")
+def p27():
+    groups = [(1, "1"), (1, "2"), (2, "5"), (2, "6")]
+
+    def mutate(events_path, mapc, mapc_path, _audio_path):
+        events = json.loads(events_path.read_text(encoding="utf-8"))
+        for event, (staff, voice) in zip(events["events"], groups):
+            event["source"] = {"staff": staff, "voice": voice, "system": staff - 1}
+        events_path.write_text(json.dumps(events, ensure_ascii=False), encoding="utf-8")
+        mapc["mapC"]["evidence"]["inputs"]["eventsSha256"] = sha256(events_path)
+        mapc_path.write_text(json.dumps(mapc, ensure_ascii=False), encoding="utf-8")
+
+    (code, payload), data_out, _ = run_case(STATE["tmp"] / "p27", mutate)
+    assert code == 0, payload
+    data = json.loads(data_out.read_text(encoding="utf-8"))
+    actual = {(event["staff"], event["voice"], event["system"])
+              for event in data["events"][:len(groups)]}
+    assert actual == {(staff, voice, staff - 1) for staff, voice in groups}
+
+
 def main():
     setup()
     rows = []

@@ -91,6 +91,9 @@ def setup() -> None:
     STATE["real_code"] = code
     STATE["real_payload"] = payload
     STATE["real_doc"] = json.loads(out.read_text(encoding="utf-8"))
+    STATE["real_report"] = json.loads(
+        out.with_suffix(out.suffix + ".report.json").read_text(encoding="utf-8")
+    )
     STATE["audio_after"] = sha256(AUDIO)
     STATE["events_after"] = sha256(EVENTS)
 
@@ -229,22 +232,42 @@ def c11() -> None:
 def c12() -> None:
     code = STATE["real_code"]
     document = STATE["real_doc"]
-    if code == 0:
-        mapping = document["mapC"]
-        assert mapping["comparability"] == "verified"
-        confidence = mapping["mapConfidence"]
-        for key in ("value", "source", "calibratorVersion", "basis"):
-            assert key in confidence, key
-        evidence = mapping["evidence"]
-        assert evidence["fit"]["n"] >= 200
-        assert evidence["validation"]["A"]["coverage"] >= 0.90
-        assert evidence["validation"]["B"]["coverage"] >= 0.90
-        assert evidence["validation"]["A"]["residualP95"] <= 0.030
-        assert evidence["validation"]["B"]["residualP95"] <= 0.030
+    assert code == 0, STATE["real_payload"]
+    mapping = document["mapC"]
+    assert mapping["comparability"] == "verified"
+    confidence = mapping["mapConfidence"]
+    for key in ("value", "source", "calibratorVersion", "basis"):
+        assert key in confidence, key
+    assert confidence["calibratorVersion"] == "calib-1.1.0"
+    evidence = mapping["evidence"]
+    assert evidence["fit"]["n"] >= 200
+    assert evidence["fit"]["coverage"] >= 0.90
+    assert evidence["fit"]["residualP95"] <= 0.030
+    assert evidence["validation"]["A"]["coverage"] >= 0.90
+    assert evidence["validation"]["B"]["coverage"] >= 0.90
+    assert evidence["validation"]["A"]["residualP95"] <= 0.030
+    assert evidence["validation"]["B"]["residualP95"] <= 0.030
+    assert STATE["real_report"]["inputs"]["pitchGroupCount"] >= 200
+
+
+@case("C16", "MIDI pitch 同步读取，缺失或非法 pitch 不猜测")
+def c16() -> None:
+    source = STATE["tmp"] / "pitch-events.json"
+    source.write_text(json.dumps({"events": [
+        {"performanceSec": 0.0, "pitch": 60},
+        {"performanceSec": 0.5, "pitch": 64},
+    ]}), encoding="utf-8")
+    assert calib.load_event_pitches(source).tolist() == [60, 64]
+    source.write_text(json.dumps({"events": [
+        {"performanceSec": 0.0, "pitch": 60},
+        {"performanceSec": 0.5},
+    ]}), encoding="utf-8")
+    try:
+        calib.load_event_pitches(source)
+    except calib.CalibrationError as exc:
+        assert exc.code == "NO_PERFORMANCE_SOURCE", exc.code
     else:
-        reject = document.get("reject") or {}
-        assert reject.get("code") in calib.REJECT_CODES, reject
-        assert document.get("mapC") is None
+        raise AssertionError("部分缺失 pitch 被静默接受")
 
 
 @case("C13", "证据增量：thresholds / splitIds / inputs 可机验")

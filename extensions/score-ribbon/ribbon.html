@@ -17,6 +17,8 @@
     filter:drop-shadow(0 0 3px rgba(255,217,160,.55)) drop-shadow(0 0 9px rgba(255,190,120,.25));
     transition:fill .16s ease-out, stroke .16s ease-out}
   #score .near *{fill:#cbb79a!important;stroke:#cbb79a!important;opacity:.82}
+  /* 截图模式：逐帧截图必须关掉一切过渡/动画，否则同一时刻会截到中间态 */
+  html.static *{transition:none!important;animation:none!important}
 </style></head><body>
 <div id="band"><div id="paper"></div><div id="score"></div><div id="playhead"></div></div>
 <script>document.write('<script src="'+(new URLSearchParams(location.search).get("data")||"build/data.js")+'"><\/script>');</script>
@@ -68,7 +70,10 @@ function xAt(t) {
 }
 const PLAY_X = 384, LEAD = 0.12, TOP = 30;   // 384 = 1920×20%
 window.renderAt = function (t) {
-  const tt = Math.max(0, t);
+  // 负时间照实使用：帧 0..4 对应音乐时间 -intro/fps .. -1/fps。
+  // xAt 对 t<=AT[0] 返回首个锚点，谱带停在第 1 小节、播放线不动；
+  // 是否点亮首音由真实时间窗口决定，绝不把 t 截成 0（那会让前五帧冻结）。
+  const tt = t;
   score.style.transform = `translate(${PLAY_X - SCALE * xAt(tt)}px, ${TOP}px)`;
   for (const n of notes) {
     const s = tt >= n.t0 - 0.03 && tt <= n.t1 + 0.02;
@@ -77,6 +82,9 @@ window.renderAt = function (t) {
     if (n._q !== q) { n._q = q; n.e.classList.toggle('near', q); }
   }
 };
+if (new URLSearchParams(location.search).get("static") === "1") {
+  document.documentElement.classList.add("static");
+}
 window.renderAt(0);
 window.READY = true;
 </script></body></html>

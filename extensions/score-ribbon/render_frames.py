@@ -130,6 +130,7 @@ def start_browser() -> subprocess.Popen:
         *(["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--enable-gpu-rasterization", "--enable-zero-copy"]
           if os.environ.get("EDGE_GPU") == "1" else []),     # 2026-11-09 试验：让无头 Edge 用显卡画
         "--window-size=1920,1080", "--hide-scrollbars", "--force-device-scale-factor=1",
+        "--force-color-profile=srgb", "--disable-lcd-text", "--disable-partial-raster",
         "--allow-file-access-from-files", "--no-first-run", "--disable-extensions", "about:blank",
     ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(100):
@@ -150,7 +151,10 @@ def open_page(ws: WS, data: str) -> None:
     if os.environ.get('DMP_ALPHA') == '1':
         ws.call('Emulation.setDefaultBackgroundColorOverride', color={'r':0,'g':0,'b':0,'a':0})
     ws.call("Page.enable")
-    ws.call("Page.navigate", url=PAGE + "?data=" + data)   # data：相对 demo/ 的数据文件路径
+    # 旧页面复用保护：先导航到空白页，确保不会沿用上一次运行残留的 SCORE / 帧状态
+    ws.call("Page.navigate", url="about:blank")
+    time.sleep(0.1)
+    ws.call("Page.navigate", url=PAGE + "?data=" + data + "&static=1")   # data：相对 demo/ 的数据文件路径；static=1 关过渡
     for _ in range(300):
         time.sleep(0.1)
         try:
@@ -161,10 +165,29 @@ def open_page(ws: WS, data: str) -> None:
     raise RuntimeError("页面 60 秒内没有就绪：" + str(evaluate(ws, "document.title")))
 
 
+PNG_SIG = b"\x89PNG\r\n\x1a\n"
+
+
+def _png_ok(path) -> bool:
+    """PNG 可解码性 + 尺寸校验：签名、IHDR、1920x1080。"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(33)
+    except OSError:
+        return False
+    if len(head) < 33 or head[:8] != PNG_SIG or head[12:16] != b"IHDR":
+        return False
+    w = int.from_bytes(head[16:20], "big")
+    h = int.from_bytes(head[20:24], "big")
+    return (w, h) == (1920, 1080)
+
+
 def shot(ws: WS, t: float, path: pathlib.Path, jpeg: bool = False) -> None:
-    evaluate(ws, f"renderAt({t:.5f})")
+    # 等两帧 rAF 再截图：renderAt 只改 DOM，合成器要下一帧才把 transform/filter 画进 surface，
+    # 否则会截到上一时刻的中间态（同 t 两次渲染得到不同像素）。
+    evaluate(ws, f"renderAt({t:.5f}); new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))")
     opts = {"format": "jpeg", "quality": 92} if jpeg else {"format": "png"}
-    png = ws.call("Page.captureScreenshot", captureBeyondViewport=False, **opts)["data"]
+    png = ws.call("Page.captureScreenshot", captureBeyondViewport=False, fromSurface=True, **opts)["data"]
     path.write_bytes(base64.b64decode(png))
 
 
@@ -181,6 +204,8 @@ def main() -> None:
                     help="数据缺少 renderEnd 时允许回退到 clipEnd（旧数据兼容，会打印警告）")
     ap.add_argument("--t-end",type=float, default=None, help="片段到第几秒结束（默认 clipEnd）；乐章结尾要留出谱面滚出、余响消散的时间时用")
     ap.add_argument("--jpeg",action="store_true", help="帧用 JPEG（质量 92）截图，比 PNG 快，用于审听用的合集")
+    ap.add_argument("--expect-frames", type=int, default=None,
+                    help="至少要渲染的帧数；用于与三维母版对齐（如 7235），不足时按帧号补足到该数")
     args = ap.parse_args()
     global FRAMES, PORT, PAGE
     if args.page:
@@ -219,12 +244,12 @@ def main() -> None:
                 print("已截图", t)
             return
 
-        FRAMES.mkdir(exist_ok=True)
+        FRAMES.mkdir(parents=True, exist_ok=True)
         # 续跑只在页面和数据没变时才有意义：记一个指纹，变了就清掉旧帧重来
         h = hashlib.sha256()
         for f in ((ROOT / args.page, ROOT / "credits_data.js") if args.page else (ROOT / "player.html", ROOT / args.data)):
             h.update(f.read_bytes())
-        h.update(f"{T_START},{t_end},{FPS},{args.query},{ext}".encode())
+        h.update(f"{T_START},{t_end},{FPS},{args.query},{ext},{args.expect_frames},{args.page or 'player.html'}".encode())
         stamp = FRAMES / "_stamp.txt"
         if not stamp.exists() or stamp.read_text() != h.hexdigest():
             old = list(FRAMES.glob("*.png")) + list(FRAMES.glob("*.jpg"))
@@ -233,11 +258,19 @@ def main() -> None:
             if old:
                 print(f"页面或数据有改动，已清除旧帧 {len(old)} 张")
             stamp.write_text(h.hexdigest())
-        n = int(round((t_end - T_START) * FPS))
+        computed = int(round((t_end - T_START) * FPS))
+        if args.expect_frames is not None:
+            if computed > args.expect_frames:
+                raise RuntimeError(
+                    f"按 t_end 计算的帧数 {computed} 超过母版帧数 {args.expect_frames}；"
+                    f"检查 --t-end 或 --expect-frames")
+            n = args.expect_frames   # 严格等于母版帧数：不静默补、也不允许多
+        else:
+            n = computed
         t0 = time.time(); done = 0
         for f in range(n):
             p = FRAMES / f"{f:05d}.{ext}"
-            if p.exists() and p.stat().st_size > 0:
+            if p.exists() and (ext != "png" or _png_ok(p)):
                 continue
             tmp = p.with_suffix(".tmp")
             shot(ws, T_START + f / FPS, tmp, args.jpeg)
@@ -245,7 +278,18 @@ def main() -> None:
             done += 1
             if done % 100 == 0:
                 print(f"{f + 1}/{n} 帧，{done / (time.time() - t0):.1f} 帧/秒", flush=True)
-        print(f"帧渲染完成，共 {n} 帧")
+        expected_names = {f"{f:05d}.{ext}" for f in range(n)}
+        actual_names = {p.name for p in FRAMES.glob(f"*.{ext}")}
+        if actual_names != expected_names:
+            missing = sorted(expected_names - actual_names)[:5]
+            extra = sorted(actual_names - expected_names)[:5]
+            raise RuntimeError(
+                f"帧序列不连续：缺 {len(expected_names - actual_names)} 张 {missing}，"
+                f"多 {len(actual_names - expected_names)} 张 {extra}")
+        for p in sorted(FRAMES.glob(f"*.{ext}")):
+            if ext == "png" and not _png_ok(p):
+                raise RuntimeError(f"帧无法解码或尺寸不符：{p.name}")
+        print(f"帧渲染完成，共 {n} 帧（连续性与解码校验通过）")
     finally:
         proc.kill()
 

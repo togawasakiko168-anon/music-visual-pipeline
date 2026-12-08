@@ -138,6 +138,17 @@ def main():
 
     fps, intro = load_axis()
     plan = build_plan(args.video, args.audio, args.frames, fps, intro)
+    if args.frames:
+        expected = int(round(plan["videoDuration"] * fps))
+        names = {p.name for p in args.frames.glob("*.png")}
+        want = {f"{i:05d}.png" for i in range(expected)}
+        if names != want:
+            die(f"谱带帧序列不完整：缺 {len(want - names)} 张、多 {len(names - want)} 张；"
+                f"要求 00000.png..{expected - 1:05d}.png 连续")
+        empty = [p.name for p in args.frames.glob("*.png") if p.stat().st_size == 0]
+        if empty:
+            die(f"存在空帧：{empty[:5]}")
+        plan["framesCount"] = len(names)
 
     print(json.dumps(plan, ensure_ascii=False, indent=1))
     if args.dry_run:

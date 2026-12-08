@@ -63,9 +63,9 @@ python render_frames.py --page ribbon.html --data build/data.js `
 
 | 常量 | 当前值 | 含义 |
 |---|---|---|
-| `SCALE` | `200 / VBH` | 谱面缩放到 200px 高（`VBH` 缺失 viewBox 时读 `height` 属性） |
+| `SCALE` | `280 / VBH` | 谱面缩放到 280px 高（`VBH` 缺失 viewBox 时读 `height` 属性） |
 | `PLAY_X` | `384` | 播放线在画面宽度的 20% 处 |
-| `TOP` | `30` | 谱带距画面顶部 |
+| `TOP` | `38` | 谱带距画面顶部；`#band` 高 352px，上下各留 30–38px 余白 |
 
 `ribbon.html` 内置输入检查：`VBW/VBH/SCALE` 任一非有限正数即报错并把原因写进 `document.title`，避免产出空帧。
 

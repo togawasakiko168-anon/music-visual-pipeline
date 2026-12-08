@@ -3,7 +3,7 @@
 <style>
   html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:1920px;height:1080px}
   /* 上 24% 为乐谱带，其余留给三维舞台 */
-  #band{position:absolute;left:0;top:0;width:1920px;height:259px;overflow:hidden;
+  #band{position:absolute;left:0;top:0;width:1920px;height:352px;overflow:hidden;
     -webkit-mask-image:
       linear-gradient(to bottom, transparent 0%, #000 14%, #000 78%, transparent 100%),
       linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
@@ -11,7 +11,7 @@
   #paper{position:absolute;inset:0;background:radial-gradient(70% 140% at 50% 50%, rgba(232,213,176,.20), rgba(232,213,176,.06) 60%, transparent 82%)}
   #score{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;
     filter:sepia(.22) saturate(.92) brightness(1.16) contrast(1.05)}
-  #playhead{position:absolute;top:8px;height:236px;width:2px;background:#b58a56;
+  #playhead{position:absolute;top:30px;height:296px;width:2px;background:#b58a56;
     box-shadow:0 0 10px rgba(181,138,86,.55);left:384px}
   #score .on *{fill:#ffd9a0!important;stroke:#ffd9a0!important;
     filter:drop-shadow(0 0 3px rgba(255,217,160,.55)) drop-shadow(0 0 9px rgba(255,190,120,.25));
@@ -31,7 +31,7 @@ const svg = score.querySelector('svg');
 // 直接算会得到 SCALE=Infinity、宽高 NaN，整张谱面不渲染。取属性作回退。
 const VBW = svg.viewBox.baseVal.width  || parseFloat(svg.getAttribute('width'))  || 0;
 const VBH = svg.viewBox.baseVal.height || parseFloat(svg.getAttribute('height')) || 0;
-const SCALE = 200 / VBH;
+const SCALE = 280 / VBH;
 // 输入契约检查：旧实现隐含假设 svg 有有效 viewBox。没有 viewBox 的谱面（BWV 578 就是）
 // 会让 VBH=0 → SCALE=Infinity → 宽高 NaN → 整张谱面不渲染。这里显式拦下，避免静默出空帧。
 if (!(isFinite(VBW) && isFinite(VBH) && VBW > 0 && VBH > 0 && isFinite(SCALE) && SCALE > 0)) {
@@ -68,7 +68,7 @@ function xAt(t) {
   const f = (t - AT[lo]) / Math.max(1e-6, AT[hi] - AT[lo]);
   return AX[lo] + (AX[hi] - AX[lo]) * f;
 }
-const PLAY_X = 384, LEAD = 0.12, TOP = 30;   // 384 = 1920×20%
+const PLAY_X = 384, LEAD = 0.12, TOP = 38;   // 384 = 1920×20%
 window.renderAt = function (t) {
   // 负时间照实使用：帧 0..4 对应音乐时间 -intro/fps .. -1/fps。
   // xAt 对 t<=AT[0] 返回首个锚点，谱带停在第 1 小节、播放线不动；

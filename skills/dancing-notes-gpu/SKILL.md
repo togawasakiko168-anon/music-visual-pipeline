@@ -5,23 +5,24 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 
 # DancingNotes · 三维音乐舞台定稿实操记录
 
-原始作品由 **DmP** 谱带管线（Python+CDP 出透明谱带 PNG）与 **DancingNotes** 三维舞台（Remotion+Three）两部分共同构成，最后由 ffmpeg 合成为成片，音频只加一次。**本仓库只开放 DancingNotes 这一段**；DmP 上游与最终合成流程不包含在当前交付中。本文所有数值均在 `Praeludium in D minore——Flos inter paginas positus` 上实测；换曲需重跑映射。
+完整流程由 **DmP** 上游谱带分析、**DancingNotes** 三维舞台（Remotion+Three）和最终合成组成。本仓库不含 DmP 上游分析，但提供 `render_final.py` 正式入口，把校准门禁、数据哈希验证、Remotion 渲染、音频合成和成片探测串成一条受控流程；可选谱带须由上游提供帧目录。本文所有数值均在 `Praeludium in D minore——Flos inter paginas positus` 上实测；换曲需重跑映射。
 
 ## 零、Scope（先读这条，它决定你能交付什么）
 
-**Scope:** 本仓库只包含三维舞台（DancingNotes）这一段管线。上游 DmP 的谱带分析与透明 PNG 生成、以及最终 ffmpeg 合成，**不在本仓库内**。用本仓库的 agent 能交付三维母版视频，无法独立复现「三维舞台 + 谱带 + 音频」的完整成片。
+**Scope:** 本仓库包含 DancingNotes 三维舞台及正式渲染编排入口。给定规范化事件、有效 mapC 和原始录音，可以生成带音频的正式视频；如需顶部谱带，还需另行提供谱带帧目录。DmP 的上游分析、排谱与谱带帧生成仍不在本仓库。
 
 | 能力 | 状态 | 依据 |
 |---|---|---|
 | 用仓库自带样例渲染三维母版 | 已具备 | `src/score-data.json`、`public/score/score.svg` 等中间产物随仓库提供 |
 | 换一首曲子，生成三维母版 | 可行，需重跑本文第 4.2 节 + 第五节 | 输入：MXL、MIDI、录音、标题；时长由录音决定（见 4.2.1） |
-| 换一首曲子，生成完整成片 | **不具备** | `analyze.py`、`build_score.py`、`ribbon.html`、`render_frames.py`、合成脚本均不在本仓库 |
+| 换一首曲子，生成三维正式视频 | 可行，需准备规范化事件、通过门禁的 mapC 和原始录音 | 由 `pipeline/DancingNotes/scripts/render_final.py` 串联门禁、渲染、合成与探测 |
+| 换一首曲子，生成带谱带的完整成片 | 有条件 | 还需外部 DmP 产出的谱带帧目录，并通过 `--frames` 传入 |
 
 **给 agent 的硬约束：**
 
-1. 不要在本仓库里搜索 DmP 的脚本（`analyze.py`、`align\*.py`、`build_score.py`、`render_frames.py`、`credits_data.js`）——它们不存在。第 4.1、4.3 后半、4.4 三节是**存档**，只用来理解成片的构成，**不可执行**。
-2. 交付物是 `out.mp4`（三维母版，`--muted`，无音轨）。若用户要带音频，只能由用户自己拿母版与录音另行合成。
-3. 换曲的正规入口是第 4.2 节 + 第五节，**不要**从第一节或第二节里找脚本路径。
+1. 不要在本仓库里搜索 DmP 的脚本（`analyze.py`、`align\*.py`、`build_score.py`、DmP 版 `render_frames.py`、`credits_data.js`）——它们不存在。第 4.1 和 4.3 后半是**存档**，只用来理解上游谱带的构成，**不可执行**。正式成片使用第 4.4 节的 `render_final.py`。
+2. `npx remotion render` 只产出静音三维母版；正式带音频视频走第 4.4 节 `render_final.py`，不要自行拼接母版与录音。
+3. 换曲先按第 4.2 节 + 第五节准备规范化事件和标定，再用第 4.4 节正式渲染入口。**不要**从第一节或第二节里找脚本路径。
 
 ## 一、环境
 
@@ -32,7 +33,7 @@ description: 在 Windows 上把「二维同步谱带 + 三维音符舞台」合�
 | Node | 必需 | 22.x（实测 v22.14.0）；老 Node 如 v6 不能用，装 Node 22 并放到 PATH 最前 |
 | npm 依赖 | 必需 | `npm install` 一次；锁定 `verovio 6.3.0`、`remotion 4.0.518`、`three 0.180.0`（见 `package.json`） |
 | Python | 必需，但**只用到标准库** | 3.10+；`read-music.py` 用 `pathlib/argparse/zipfile/xml.etree/struct/json`，`_build_voicealign.py` 用 `json/pathlib/statistics/collections`。**不需要 venv，不需要 music21 / verovio / librosa / numpy / partitura** |
-| ffmpeg | 仅转录音/自行合成时需要 | 4.2.1 的录音转码；三维母版渲染本身不用 ffmpeg |
+| ffmpeg + ffprobe | 正式成片必需 | `render_final.py` 调用 `mux.py` 合成并用 `ffprobe` 验证音视频流；三维静音母版渲染本身不用它们。日常通过正式入口调用，不手写 ffmpeg 命令 |
 | Chrome | 必需（自动） | 由 Remotion 首次下载到 `node_modules\.remotion\chrome-headless-shell`；`engrave` 步骤不需要，但 `note-geometry.mjs` 一调用就会触发下载 |
 | Edge | 不需要 | 仅上游 DmP 的 CDP 截图用，本仓库换曲流程不涉及 |
 
@@ -74,13 +75,13 @@ pipeline\DancingNotes\
 
 `examples\praeludium\` 里的 `Praeludium.musicxml / .mid / .mp3` 是**样例素材**，属于 A 类，随仓库提供。
 
-上游 DmP（`analyze.py`、`build_score.py`、`ribbon.html`、`render_frames.py`、合成脚本）**不在本仓库**，第 4.1 / 4.4 节仅为存档说明。
+上游 DmP（`analyze.py`、`build_score.py`、DmP 版 `ribbon.html`、`render_frames.py`）**不在本仓库**；第 4.1 节仅为存档说明。本仓库的正式视频渲染入口见第 4.4 节。
 
 ## 三、定稿参数
 
 **画布与时间**：1920×1080、60fps、`INTRO_FRAMES=5`。
 3D 帧 0 = 音乐 −5/60s，帧 5 = 音乐 0s；DmP 帧 0 = 音乐 0s。
-合成统一由 `pipeline/DancingNotes/scripts/mux.py` 完成：PNG 序列从帧 0 起与母版逐帧对齐，音频延迟由 `settings.json` 的 `introFrames / fps` **自动推导**（当前 `5/60 = 83 ms`），不要手填。
+正式合成由第 4.4 节的 `render_final.py` 编排，底层统一调用 `pipeline/DancingNotes/scripts/mux.py`：PNG 序列从帧 0 起与母版逐帧对齐，音频延迟由 `settings.json` 的 `introFrames / fps` **自动推导**（当前 `5/60 = 83 ms`），不要手填。
 
 **声部配色**（`voiceColors.ts`）
 
@@ -225,19 +226,38 @@ $env:DMP_FPS="60"; $env:DMP_ALPHA="1"; $env:TEMP="$PWD\out\tmp_fresh"; $env:TMP=
 
 注意：`render_frames.py --page` 会读 `demo\credits_data.js`，不存在会崩——先放一个 `window.CREDITS = {refs:[]};`。
 
-### 4.4 合成（**唯一入口：`scripts/mux.py`**）
+### 4.4 正式渲染入口（`pipeline/DancingNotes/scripts/render_final.py`）
+
+日常完整渲染使用项目根目录的 `pipeline/DancingNotes/03_render.bat`，传入四个位置参数：
 
 ```powershell
-python scripts\mux.py --video output\silent_full.mp4 `
-  --frames ..\..\extensions\score-ribbon\frames --audio <录音>.wav `
-  --out output\final_full.mp4
+03_render.bat <EVENTS.json> <MAPC.json> <AUDIO.wav> <OUT.mp4>
 ```
 
-`mux.py` 只做三件事：谱带帧叠加（帧 0 与母版对齐）、音频延迟（`introFrames/fps`，不手填）、视频不足时冻结尾帧补足。它拒绝 `afade`/`atrim`/`atempo`/`-t`/`-shortest` 等会改动音频的参数，并在合成前后校验源音频 SHA-256。
+四个参数依次是规范化事件、已通过验收的 mapC、原始录音和目标视频路径。需要叠加谱带时，可直接调用 `render_final.py` 并额外传 `--frames <谱带帧目录>`；普通三维视频不传此项。也可直接调用入口：
 
-存档说明：本仓库交付到 `silent_full.mp4` 为止；谱带帧需要上游排谱产出 `data.js` 后另行渲染。
+```powershell
+python scripts\render_final.py --events <规范化事件.json> `
+  --mapc output\calibration\mapc.json --audio <录音.wav> --out <成片.mp4>
+```
 
-### 4.5 可选谱带扩展（`extensions/score-ribbon/`）
+入口按顺序执行以下门禁与步骤；任一步失败都会以退出码 2 结束，不报告成功，也不会留下可误认为本次成片的旧输出：
+
+1. `prepare_render_data.py` 检查证据与时间映射，生成 `src\render-data.json`
+2. `verify_render_bundle.py` 重算 SHA-256，验证数据与 manifest 绑定
+3. Remotion 构建时由 `remotion.config.ts` 再校验哈希
+4. 调用 `mux.py` 合成；音频只读，不裁剪
+5. `ffprobe` 检查最终文件同时包含有效视频流和音频流
+
+**覆盖提醒：**入口会先清除目标位置已有的旧成片和默认 master 文件，再开始运行。请为 `OUT.mp4` 选择新路径，或先备份需要保留的同名文件。它不会清除事件、mapC、录音或谱带帧输入。
+
+### 4.5 合成步骤（由正式入口调用：`scripts/mux.py`）
+
+`mux.py` 是底层合成实现，由第 4.4 节的正式入口调用；日常使用不要直接调用它，也不要绕过门禁手写 ffmpeg。它负责谱带帧叠加（帧 0 与母版对齐）、音频延迟（`introFrames/fps`，不手填）和视频不足时冻结尾帧补足；拒绝 `afade`/`atrim`/`atempo`/`-t`/`-shortest` 等会改动音频的参数，并在合成前后校验源音频 SHA-256。
+
+正式入口默认生成带录音的三维视频；提供 `--frames` 时再叠加谱带帧。谱带分析和帧目录生成仍由仓库外的 DmP 上游负责。
+
+### 4.6 可选谱带扩展（`extensions/score-ribbon/`）
 
 主流程交付的是**三维母版**（`--muted`）。要让成片带上顶部滚动谱带，用仓库内的可选扩展，不要把谱带塞回主链路：
 
@@ -259,7 +279,7 @@ python render_frames.py --page ribbon.html --data build/data.js --frames frames
 
 1. `render_frames.py` 默认只认 `renderEnd`，缺失直接报错；旧数据须显式 `--allow-legacy-clip-end`，且不得写回 `clipEnd`
 2. `renderEnd` 必须覆盖最后一个小节的**完整时值**，不是最后一个音符的起音
-3. 谱带帧与母版逐帧同源（两者帧 0 都对应音乐 `−introFrames/fps`）；合成交给 `scripts/mux.py`，不手填延迟
+3. 谱带帧与母版逐帧同源（两者帧 0 都对应音乐 `−introFrames/fps`）；正式成片走第 4.4 节入口，不手填延迟
 
 已知坑：**没有 `viewBox` 的谱面**会让 `SCALE = 200 / VBH` 得到 `Infinity`、宽高变 `NaN`、整张谱面不渲染；`ribbon.html` 已回退到读 `width/height` 属性并加了有限性检查。把 `clipEnd` 当渲染终点用，会丢掉最后两小节（BWV 578 实测差 8 秒）。
 

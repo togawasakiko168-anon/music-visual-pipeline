@@ -187,8 +187,6 @@ def main() -> None:
         PAGE = (ROOT / args.page).as_uri()
     if args.frames:
         FRAMES = pathlib.Path(args.frames)
-    if args.out:
-        OUT_MP4 = pathlib.Path(args.out)
     if args.port:
         PORT = args.port
     ext = "jpg" if args.jpeg else "png"
@@ -212,7 +210,7 @@ def main() -> None:
         else:
             raise RuntimeError(
                 "Missing renderEnd: refusing to use clipEnd as ribbon render boundary")
-        audio = info["audio"]                   # {"file": 音轨, "offset": 片段 t=0 在音轨里的秒数}；没有就出无声视频
+        audio = info.get("audio")               # {"file": 音轨, "offset": 片段 t=0 在音轨里的秒数}；可选
         if args.probe is not None:
             pdir = ROOT / "probe" / (pathlib.Path(args.page).stem if args.page else pathlib.Path(args.data).parent.name)
             pdir.mkdir(parents=True, exist_ok=True)

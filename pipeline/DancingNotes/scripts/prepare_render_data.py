@@ -85,7 +85,39 @@ def exact_positive_int(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
-SUPPORTED_CALIBRATORS = {"calib-1.0.0", "calib-1.1.0"}
+SUPPORTED_CALIBRATORS = {"calib-1.0.0", "calib-1.1.0", "identity-1.0.0"}
+SYNC_MODES = ("perform", "export")
+
+
+def identity_mapc(audio_sha: str, events_sha: str, event_count: int) -> dict:
+    """同源（MIDI 直接导出音频）的恒等映射。
+
+    这里不是「标定通过」，而是按定义成立：音频由同一份 MIDI 导出，
+    音频时间就等于 MIDI 演奏时间。任何拟合都可能把上游的错位伪装成对齐，
+    所以同源模式不允许出现斜率/偏移。
+    """
+    return {
+        "type": "affine",
+        "segments": [{"p0": 0.0, "a": 1.0, "b": 0.0}],
+        "comparability": "verified",
+        "syncMode": "export",
+        "mapConfidence": {
+            "value": 1.0,
+            "source": "identity:midi-export",
+            "calibratorVersion": "identity-1.0.0",
+            "basis": "sync-mode=export (MIDI and audio share one time axis)",
+        },
+        "evidence": {
+            "mode": "export",
+            "evidenceVersion": "identity",
+            "inputs": {
+                "audioSha256": audio_sha,
+                "eventsSha256": events_sha,
+                "eventCount": event_count,
+            },
+            "thresholds": REQUIRED_THRESHOLDS,
+        },
+    }
 MIN_ANCHORS = 200
 
 
@@ -274,37 +306,66 @@ def read_wav_info(path: Path) -> dict:
         raise GateError("UNSUPPORTED_AUDIO_FORMAT", f"only PCM WAV is supported: {exc}") from exc
 
 
-def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
-                      events_path: Path, settings: dict, web_audio: str | None = None) -> tuple[dict, dict, dict]:
+def first_onset_sec(path: Path, info: dict, window_sec: float = 0.005,
+                    consecutive: int = 3) -> float:
+    """返回音频里第一个稳定起音的时间（秒）。
+
+    只用于同源模式的「对齐开头起音」：连续 N 个分析窗的 RMS 都越过阈值才算起音，
+    避免把单个采样毛刺当成音头。阈值取前 10 秒峰值的一小部分，且不低于 1e-4。
+    """
+    rate = info["sampleRate"]
+    channels = info["channels"]
+    width = max(1, int(round(rate * window_sec)))
+    with wave.open(str(path), "rb") as handle:
+        raw = handle.readframes(min(handle.getnframes(), rate * 10))
+    step = width * channels * (info["bits"] // 8)
+    usable = len(raw) - (len(raw) % step) if step else 0
+    if usable <= 0:
+        raise GateError("INPUT_INVALID", "audio too short for onset detection")
+    energies = []
+    for offset in range(0, usable, step):
+        chunk = raw[offset:offset + step]
+        total = 0.0
+        count = 0
+        if info["bits"] == 16:
+            samples = memoryview(chunk).cast("h")
+            for value in samples:
+                total += (value / 32768.0) ** 2
+            count = len(samples)
+        elif info["bits"] == 24:
+            for index in range(0, len(chunk), 3):
+                value = int.from_bytes(chunk[index:index + 3], "little", signed=True)
+                total += (value / 8388608.0) ** 2
+                count += 1
+        else:
+            for index in range(0, len(chunk), 2):
+                value = int.from_bytes(chunk[index:index + 2], "little", signed=True)
+                total += (value / 32768.0) ** 2
+                count += 1
+        energies.append(math.sqrt(total / count) if count else 0.0)
+    if not energies:
+        raise GateError("INPUT_INVALID", "no audio windows decoded")
+    peak = max(energies)
+    threshold = max(0.0001, peak * 0.02)
+    run = 0
+    for index, value in enumerate(energies):
+        if value >= threshold:
+            run += 1
+            if run >= consecutive:
+                return (index - consecutive + 1) * window_sec
+        else:
+            run = 0
+    raise GateError("INPUT_INVALID", "could not locate a first onset in audio")
+
+
+def build_render_data(events_doc: dict, mapc_doc: dict | None, audio_path: Path,
+                      events_path: Path, settings: dict, web_audio: str | None = None,
+                      sync_mode: str = "perform") -> tuple[dict, dict, dict]:
     audio_sha = sha256_file(audio_path)
     events_sha = sha256_file(events_path)
 
-    if mapc_doc.get("schemaVersion") != SCHEMA_VERSION:
-        raise GateError("LEGACY_SCHEMA", "mapc.json schemaVersion is not p2-v1.3")
-    map_c = mapc_doc.get("mapC")
-    validate_mapc(map_c)
-
-    evidence = map_c.get("evidence")
-    if not isinstance(evidence, dict):
-        raise GateError("EVIDENCE_INVALID", "mapC.evidence missing")
-    inputs = evidence.get("inputs")
-    if not isinstance(inputs, dict):
-        raise GateError("EVIDENCE_INVALID", "evidence.inputs missing")
-    if inputs.get("audioSha256") != audio_sha:
-        raise GateError("INPUT_IDENTITY_MISMATCH", "audio sha256 does not match evidence.inputs")
-    if inputs.get("eventsSha256") != events_sha:
-        raise GateError("INPUT_IDENTITY_MISMATCH", "events sha256 does not match evidence.inputs")
-    thresholds = evidence.get("thresholds")
-    if thresholds != REQUIRED_THRESHOLDS:
-        raise GateError("EVIDENCE_INVALID", f"thresholds mismatch: {thresholds}")
-    if evidence.get("evidenceVersion") != "1.1":
-        raise GateError("EVIDENCE_INVALID", "evidenceVersion is not 1.1")
-    low, high = thresholds["slopeAcceptedRange"]
-    for index, segment in enumerate(map_c["segments"]):
-        if not (low <= float(segment["a"]) <= high):
-            raise GateError("EVIDENCE_INVALID", f"segment[{index}].a outside accepted slope range")
-    if len(map_c["segments"]) > thresholds["maxSegments"]:
-        raise GateError("EVIDENCE_INVALID", "mapC segment count exceeds maxSegments")
+    if sync_mode not in SYNC_MODES:
+        raise GateError("INPUT_INVALID", f"unknown sync mode {sync_mode!r}")
 
     events = events_doc.get("events")
     if not isinstance(events, list) or not events:
@@ -312,26 +373,70 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
     ids = [event.get("eventId") for event in events]
     if any(not isinstance(value, str) or not value for value in ids) or len(set(ids)) != len(ids):
         raise GateError("INPUT_INVALID", "eventId missing or duplicated")
-    if not exact_positive_int(inputs.get("eventCount")) or inputs["eventCount"] != len(events):
-        raise GateError("INPUT_IDENTITY_MISMATCH", "evidence.inputs.eventCount is not the exact event count")
-    validate_evidence_metrics(evidence, thresholds)
 
-    split_ids = evidence.get("splitIds")
-    if not isinstance(split_ids, dict) or set(split_ids) != {"fit", "valA", "valB"}:
-        raise GateError("EVIDENCE_INVALID", "evidence.splitIds missing sets")
-    for name in ("fit", "valA", "valB"):
-        group = split_ids[name]
-        if not isinstance(group, list):
-            raise GateError("EVIDENCE_INVALID", f"splitIds.{name} is not a list")
-        if any(not isinstance(value, str) or not value for value in group):
-            raise GateError("EVIDENCE_INVALID", f"splitIds.{name} has invalid id")
-        if len(set(group)) != len(group):
-            raise GateError("EVIDENCE_INVALID", f"splitIds.{name} has duplicate id")
-    sets = {name: set(split_ids[name]) for name in ("fit", "valA", "valB")}
-    if sets["fit"] & sets["valA"] or sets["fit"] & sets["valB"] or sets["valA"] & sets["valB"]:
-        raise GateError("EVIDENCE_INVALID", "splitIds sets overlap")
-    if sets["fit"] | sets["valA"] | sets["valB"] != set(ids):
-        raise GateError("EVIDENCE_INVALID", "splitIds do not cover all events exactly")
+    if sync_mode == "export":
+        # 同源：MIDI 是音频的导出源。用户对「0 补偿」的定义（2026-12-08）：
+        # 第一个音弹下去时，小球正好落在谱面第一个音 —— 即把音频的首个起音
+        # 对齐到第一个事件的演奏时间：a = 1.0，b = 首个起音 - 第一个音时间。
+        # 注意：b 不是字面的 0；b=0 会让球比第一个音响晚到。
+        info = read_wav_info(audio_path)
+        onset = first_onset_sec(audio_path, info)
+        first_perf = min(float(event["performanceSec"]) for event in events)
+        b = onset - first_perf
+        map_c = identity_mapc(audio_sha, events_sha, len(events))
+        map_c["segments"] = [{"p0": 0.0, "a": 1.0, "b": b}]
+        map_c["mapConfidence"]["basis"] = (
+            f"sync-mode=export: zero compensation = first onset {onset:.4f}s aligned to "
+            f"first note {first_perf:.4f}s (b={b:+.6f}s), slope fixed at 1.0"
+        )
+    else:
+        if mapc_doc.get("schemaVersion") != SCHEMA_VERSION:
+            raise GateError("LEGACY_SCHEMA", "mapc.json schemaVersion is not p2-v1.3")
+        map_c = mapc_doc.get("mapC")
+        validate_mapc(map_c)
+
+    if sync_mode != "export":
+        evidence = map_c.get("evidence")
+        if not isinstance(evidence, dict):
+            raise GateError("EVIDENCE_INVALID", "mapC.evidence missing")
+        inputs = evidence.get("inputs")
+        if not isinstance(inputs, dict):
+            raise GateError("EVIDENCE_INVALID", "evidence.inputs missing")
+        if inputs.get("audioSha256") != audio_sha:
+            raise GateError("INPUT_IDENTITY_MISMATCH", "audio sha256 does not match evidence.inputs")
+        if inputs.get("eventsSha256") != events_sha:
+            raise GateError("INPUT_IDENTITY_MISMATCH", "events sha256 does not match evidence.inputs")
+        thresholds = evidence.get("thresholds")
+        if thresholds != REQUIRED_THRESHOLDS:
+            raise GateError("EVIDENCE_INVALID", f"thresholds mismatch: {thresholds}")
+        if evidence.get("evidenceVersion") != "1.1":
+            raise GateError("EVIDENCE_INVALID", "evidenceVersion is not 1.1")
+        low, high = thresholds["slopeAcceptedRange"]
+        for index, segment in enumerate(map_c["segments"]):
+            if not (low <= float(segment["a"]) <= high):
+                raise GateError("EVIDENCE_INVALID", f"segment[{index}].a outside accepted slope range")
+        if len(map_c["segments"]) > thresholds["maxSegments"]:
+            raise GateError("EVIDENCE_INVALID", "mapC segment count exceeds maxSegments")
+        if not exact_positive_int(inputs.get("eventCount")) or inputs["eventCount"] != len(events):
+            raise GateError("INPUT_IDENTITY_MISMATCH", "evidence.inputs.eventCount is not the exact event count")
+        validate_evidence_metrics(evidence, thresholds)
+
+        split_ids = evidence.get("splitIds")
+        if not isinstance(split_ids, dict) or set(split_ids) != {"fit", "valA", "valB"}:
+            raise GateError("EVIDENCE_INVALID", "evidence.splitIds missing sets")
+        for name in ("fit", "valA", "valB"):
+            group = split_ids[name]
+            if not isinstance(group, list):
+                raise GateError("EVIDENCE_INVALID", f"splitIds.{name} is not a list")
+            if any(not isinstance(value, str) or not value for value in group):
+                raise GateError("EVIDENCE_INVALID", f"splitIds.{name} has invalid id")
+            if len(set(group)) != len(group):
+                raise GateError("EVIDENCE_INVALID", f"splitIds.{name} has duplicate id")
+        sets = {name: set(split_ids[name]) for name in ("fit", "valA", "valB")}
+        if sets["fit"] & sets["valA"] or sets["fit"] & sets["valB"] or sets["valA"] & sets["valB"]:
+            raise GateError("EVIDENCE_INVALID", "splitIds sets overlap")
+        if sets["fit"] | sets["valA"] | sets["valB"] != set(ids):
+            raise GateError("EVIDENCE_INVALID", "splitIds do not cover all events exactly")
 
     audio_info = read_wav_info(audio_path)
     fps, intro = parse_axis(settings)
@@ -348,7 +453,8 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
         if not finite(perf):
             raise GateError("INPUT_INVALID", f"event {event.get('eventId')} performanceSec invalid")
         computed = map_apply(map_c, float(perf))
-        stored = event.get("audioSec")
+        # 同源模式的 audioSec 由恒等映射重算，旧文件里记录的是上一次标定的结果，不能拿来对账。
+        stored = None if sync_mode == "export" else event.get("audioSec")
         if stored is not None:
             if not finite(stored):
                 raise GateError(
@@ -418,7 +524,7 @@ def build_render_data(events_doc: dict, mapc_doc: dict, audio_path: Path,
         if not finite(perf):
             raise GateError("INPUT_INVALID", f"camera[{index}].performanceSec invalid")
         computed = map_apply(map_c, float(perf))
-        stored = point.get("audioSec")
+        stored = None if sync_mode == "export" else point.get("audioSec")
         if stored is not None:
             if not finite(stored):
                 raise GateError("AUDIO_SEC_INCONSISTENT", f"camera[{index}] audioSec is not finite")
@@ -492,8 +598,12 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="正式渲染数据准备与证据门禁")
     parser.add_argument("--events", required=True)
-    parser.add_argument("--mapc", required=True)
+    parser.add_argument("--mapc", default=None,
+                        help="标定产出的 mapC（--sync-mode perform 时必填；export 模式不需要）")
     parser.add_argument("--audio", required=True)
+    parser.add_argument("--sync-mode", choices=SYNC_MODES, default="perform",
+                        help="export = 音频由同一份 MIDI 直接导出（恒等映射，零补偿）；"
+                             "perform = 演奏转 MIDI（音频与 MIDI 不同源，需要标定）")
     parser.add_argument("--data-out", default=str(PIPE / "src" / "render-data.json"))
     parser.add_argument("--manifest-out", default=str(PIPE / "src" / "render-manifest.json"))
     parser.add_argument("--web-audio", default=None,
@@ -501,16 +611,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     data_path, manifest_path = Path(args.data_out), Path(args.manifest_out)
-    events_path, mapc_path, audio_path = Path(args.events), Path(args.mapc), Path(args.audio)
+    events_path = Path(args.events)
+    mapc_path = Path(args.mapc) if args.mapc else None
+    audio_path = Path(args.audio)
 
     try:
         settings = load_json(SETTINGS)
         events_doc = load_json(events_path)
-        mapc_doc = load_json(mapc_path)
+        mapc_doc = None if args.sync_mode == "export" else load_json(mapc_path)
         if not audio_path.is_file():
             raise GateError("INPUT_MISSING", f"audio not found: {audio_path}")
         data, audio_info, hashes = build_render_data(
-            events_doc, mapc_doc, audio_path, events_path, settings, args.web_audio
+            events_doc, mapc_doc, audio_path, events_path, settings, args.web_audio, args.sync_mode
         )
     except GateError as exc:
         for stale in (data_path, manifest_path):
@@ -551,8 +663,10 @@ def main(argv: list[str] | None = None) -> int:
             "mapC": {
                 "comparability": data["mapC"]["comparability"],
                 "calibratorVersion": data["mapC"]["mapConfidence"]["calibratorVersion"],
-                "mapcSha256": sha256_file(mapc_path),
+                "mapcSha256": sha256_file(mapc_path) if mapc_path
+                             else hashlib.sha256(b"identity:midi-export").hexdigest(),
             },
+            "syncMode": args.sync_mode,
             "thresholds": REQUIRED_THRESHOLDS,
             "output": {
                 "dataPath": str(data_path),

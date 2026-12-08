@@ -321,6 +321,8 @@ def migrate(doc: dict, input_path: Path, args: argparse.Namespace) -> tuple[dict
                     "system": event.get("system"),
                 },
                 "scoreId": event.get("scoreId"),
+                "midiEventId": event.get("midiEventId"),
+                "matchMethod": event.get("matchMethod"),
                 "scoreBeat": None,
                 "midiBeat": None,
                 "performanceSec": perf,
@@ -512,6 +514,8 @@ def build_compat_view(payload: dict) -> dict:
                 "kind": event["kind"],
                 "system": event["source"]["system"],
                 "eventId": event["eventId"],
+                "midiEventId": event.get("midiEventId"),
+                "matchMethod": event.get("matchMethod"),
             }
         )
     return {
@@ -566,6 +570,16 @@ def main(argv: list[str] | None = None) -> int:
     with out_path.open("w", encoding="utf-8", newline="\n") as handle:
         json.dump(payload, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
+
+    # 若旧格式旁有显式配对资产，迁移时复制到新事件文件旁；不覆盖已有文件。
+    source_pair = input_path.with_suffix(".correspondence.json")
+    output_pair = out_path.with_suffix(".correspondence.json")
+    if source_pair.is_file() and not output_pair.exists():
+        output_pair.parent.mkdir(parents=True, exist_ok=True)
+        correspondence = json.loads(source_pair.read_text(encoding="utf-8"))
+        correspondence["eventsSha256"] = sha256_file(out_path)
+        output_pair.write_text(json.dumps(correspondence, ensure_ascii=False, indent=2) + "\n",
+                               encoding="utf-8")
 
     # 迁移报告：默认与输出同目录、同基名。
     report_path = args.report or str(out_path.with_suffix(out_path.suffix + ".report.json"))

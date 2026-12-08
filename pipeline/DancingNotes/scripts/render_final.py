@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -147,7 +148,14 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="唯一正式渲染入口")
     parser.add_argument("--events", required=True)
-    parser.add_argument("--mapc", required=True)
+    parser.add_argument("--correspondence", default=None,
+                        help="独立谱面↔MIDI对应资产；缺省取 events 同目录的 <stem>.correspondence.json")
+    parser.add_argument("--mapc", default=None,
+                        help="标定产出的 mapC；--sync-mode perform 时必填，export 模式不需要")
+    parser.add_argument("--sync-mode", choices=("export", "perform"), default=None,
+                        help="export = MIDI 直接导出音频（1:1，零补偿）；"
+                             "perform = 演奏转写 MIDI（与录音不同源，需要标定补偿）。"
+                             "不给时会在交互终端里询问")
     parser.add_argument("--audio", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--master", default=str(PIPE / "output" / "_master_gated.mp4"))
@@ -155,14 +163,46 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--crf", default="17")
     parser.add_argument("--preset", default="slow")
     parser.add_argument("--node", default=None, help="Node 可执行文件（默认自动探测 >=18）")
+    parser.add_argument("--web-audio", default=None,
+                        help="public/ 下的音频相对路径（透传给 prepare_render_data.py；"
+                             "音频不在 public/ 内时必须给，否则 staticFile 会拒绝绝对路径）")
     args = parser.parse_args(argv)
 
+    sync_mode = args.sync_mode
+    if sync_mode is None:
+        if not sys.stdin.isatty():
+            print(json.dumps({"ok": False, "stage": "sync-mode",
+                              "detail": "缺少 --sync-mode，且当前不是交互终端"},
+                             ensure_ascii=False))
+            return 2
+        print("MIDI 与音频的关系？")
+        print("  1) MIDI 直接导出音频（时间轴 1:1，零补偿）")
+        print("  2) 演奏/转写 MIDI 与录音不同源（需要标定补偿）")
+        choice = (input("请选择 [1/2，默认 1]：") or "1").strip()
+        sync_mode = "perform" if choice == "2" else "export"
+
     events = abspath(args.events)
-    mapc = abspath(args.mapc)
+    correspondence = abspath(args.correspondence) if args.correspondence else events.with_suffix(".correspondence.json")
+    if sync_mode == "perform" and not args.mapc:
+        print(json.dumps({"ok": False, "stage": "sync-mode",
+                          "detail": "perform 模式必须提供 --mapc"}, ensure_ascii=False))
+        return 2
+    if sync_mode == "export":
+        print("[render_final] sync-mode=export：MIDI 与音频同源，时间轴按恒等处理（零补偿）")
+        mapc = None
+    else:
+        mapc = abspath(args.mapc)
     audio = abspath(args.audio)
     out_path = abspath(args.out)
     master = abspath(args.master)
     frames = abspath(args.frames) if args.frames else None
+
+    # 配对是正式输入事实：旧数据没有独立对应资产时，在任何输出清理/渲染前拒绝。
+    code = run([sys.executable, "-X", "utf8", str(HERE / "verify_score_midi_correspondence.py"),
+                "--events", str(events), "--correspondence", str(correspondence)])
+    if code != 0:
+        print(json.dumps({"ok": False, "stage": "correspondence", "code": code}, ensure_ascii=False))
+        return 2
 
     # 0) 先清除上一次的成片与中间产物：失败的任何阶段都不留「看起来像成功」的旧文件
     if out_path == master:
@@ -170,7 +210,9 @@ def main(argv: list[str] | None = None) -> int:
                           "detail": f"--out 与 --master 指向同一个文件: {out_path}"},
                          ensure_ascii=False))
         return 2
-    protected = {events.resolve(), mapc.resolve(), audio.resolve()}
+    protected = {events.resolve(), correspondence.resolve(), audio.resolve()}
+    if mapc is not None:
+        protected.add(mapc.resolve())
     if frames is not None:
         protected.add(frames.resolve())
     purged: list[str] = []
@@ -185,10 +227,31 @@ def main(argv: list[str] | None = None) -> int:
 
     python = sys.executable
     # 1) 门禁 + 生成规范数据
-    code = run([python, "-X", "utf8", str(HERE / "prepare_render_data.py"),
-                "--events", str(events), "--mapc", str(mapc), "--audio", str(audio)])
+    prepare_cmd = [python, "-X", "utf8", str(HERE / "prepare_render_data.py"),
+                   "--events", str(events), "--audio", str(audio),
+                   "--sync-mode", sync_mode]
+    if mapc is not None:
+        prepare_cmd += ["--mapc", str(mapc)]
+    if args.web_audio:
+        prepare_cmd += ["--web-audio", args.web_audio]
+    code = run(prepare_cmd)
     if code != 0:
         print(json.dumps({"ok": False, "stage": "prepare", "code": code}, ensure_ascii=False))
+        return 2
+
+    # 将配对清单哈希钉入本次 render manifest，供后续 bundle 校验及成片追溯。
+    try:
+        manifest_doc = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        manifest_doc["correspondence"] = {
+            "path": str(correspondence),
+            "sha256": hashlib.sha256(correspondence.read_bytes()).hexdigest(),
+        }
+        manifest_doc["syncMode"] = sync_mode
+        MANIFEST.write_text(json.dumps(manifest_doc, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+    except (OSError, ValueError, TypeError) as exc:
+        print(json.dumps({"ok": False, "stage": "correspondence-bind", "detail": str(exc)},
+                         ensure_ascii=False))
         return 2
 
     # 2) 哈希绑定

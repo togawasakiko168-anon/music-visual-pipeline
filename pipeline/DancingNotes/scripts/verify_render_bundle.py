@@ -82,6 +82,12 @@ def main(argv: list[str] | None = None) -> int:
         if not (isinstance(mapc_sha, str) and len(mapc_sha) == 64
                 and all(char in "0123456789abcdefABCDEF" for char in mapc_sha)):
             raise VerifyError("EVIDENCE_INVALID", "manifest mapcSha256 invalid")
+        correspondence = manifest.get("correspondence")
+        if correspondence is not None:
+            pair_path = Path(correspondence.get("path", ""))
+            expected_pair_sha = correspondence.get("sha256")
+            if not pair_path.is_file() or expected_pair_sha != sha256_file(pair_path):
+                raise VerifyError("CORRESPONDENCE_HASH_MISMATCH", "correspondence asset is missing or changed")
     except FileNotFoundError as exc:
         print(json.dumps({"ok": False, "code": "INPUT_MISSING", "detail": str(exc)}))
         return 2

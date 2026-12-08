@@ -22,3 +22,11 @@ Thumbs.db
 docs/parity/**/*.png
 pipeline/DancingNotes/.tmp/
 pipeline/DancingNotes/debug.log
+# local scratch and generated artefacts (2026-12-08)
+_scratch/
+DmP/
+extensions/score-ribbon/build/
+extensions/score-ribbon/check/
+extensions/score-ribbon/*.log
+pipeline/DancingNotes/src/*.bak.json
+

@@ -1,9 +1,19 @@
 # Read-only source parsing: no piece-specific onset matching or time truncation.
 from pathlib import Path
-import argparse,zipfile,xml.etree.ElementTree as ET,struct,json
+import argparse,zipfile,xml.etree.ElementTree as ET,struct,json,hashlib
+def _plain_name(value):
+    if not value or value in ('.', '..') or any(ch in value for ch in '\\/:'):
+        raise SystemExit(f"--analysis-name/--identified-name 只接受纯文件名，收到: {value!r}")
+    return value
 p=argparse.ArgumentParser()
 p.add_argument('mxl',type=Path);p.add_argument('midi',type=Path);p.add_argument('output',type=Path)
-args=p.parse_args();mxl=args.mxl;midi=args.midi;OUT=args.output
+p.add_argument('--analysis-name',default='music-analysis.json',type=_plain_name)
+p.add_argument('--identified-name',default='identified.musicxml',type=_plain_name)
+p.add_argument('--print-json',action='store_true')
+args=p.parse_args();mxl=args.mxl.resolve();midi=args.midi.resolve();OUT=args.output.resolve()
+for _p in (mxl, midi):
+    if not _p.is_file():
+        raise SystemExit(f"INPUT_MISSING: {_p}")
 OUT.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(mxl) as z:
  c=ET.fromstring(z.read('META-INF/container.xml'))
@@ -34,7 +44,7 @@ for part in xml.findall('part'):
   measures.append({'number':measure.get('number'),'beat':base,'durationBeats':end,'newSystem':measure.find('print') is not None and measure.find('print').get('new-system')=='yes','newPage':measure.find('print') is not None and measure.find('print').get('new-page')=='yes'})
   base+=end
 # Full source preserved with stable IDs; engrave exports every page.
-ET.indent(xml); ET.ElementTree(xml).write(OUT/'identified.musicxml',encoding='utf-8',xml_declaration=True)
+ET.indent(xml); ET.ElementTree(xml).write(OUT/args.identified_name,encoding='utf-8',xml_declaration=True)
 b=midi.read_bytes(); fmt,ntracks,ppq=struct.unpack('>HHH',b[8:14]);assert fmt in (0,1) and not ppq&0x8000,'Unsupported SMF timing/format';off=8+int.from_bytes(b[4:8],'big'); events=[]; tempos=[(0,500000)]; tracks=[]
 def vlq(data,pos):
  n=0
@@ -73,5 +83,8 @@ for e in events:e.update(time=sec(e['tick']),duration=sec(e['endTick'])-sec(e['t
 events.sort(key=lambda e:(e['tick'],e['pitch']))
 
 result={'midi':{'format':fmt,'ppq':ppq,'tracks':tracks,'tempoMap':[{'tick':t,'bpm':60e6/u,'time':sec(t)} for t,u in tempos],'events':events},'score':{'measures':measures,'tempi':tempi,'notes':notes}}
-(OUT/'music-analysis.json').write_text(json.dumps(result,indent=2))
+analysis_path=OUT/args.analysis_name
+analysis_path.write_text(json.dumps(result,indent=2))
+if args.print_json:
+ print(json.dumps({"analysis":{"path":str(analysis_path),"sha256":hashlib.sha256(analysis_path.read_bytes()).hexdigest(),"noteCount":len(notes),"eventCount":len(events)},"identified":{"path":str(OUT/args.identified_name)}}))
 print('Parsed',len(notes),'score records and',len(events),'MIDI events. No mapping assumed.')
